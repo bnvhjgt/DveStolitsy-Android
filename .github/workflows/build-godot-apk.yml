@@ -67,6 +67,17 @@ jobs:
           cat "$HOME/.config/godot/editor_settings-4.tres"
           echo 'Preset:'
           grep -E '^(name|platform|keystore/debug|keystore/debug_user|keystore/debug_password|package/unique_name)=' export_presets.cfg
+      - name: Minimal export isolation
+        shell: bash
+        run: |
+          mkdir -p /tmp/godot-minimal
+          printf 'config_version=5\n[application]\nconfig/name="Minimal"\nrun/main_scene="res://main.tscn"\n' > /tmp/godot-minimal/project.godot
+          printf '[gd_scene format=3]\n[node name="Main" type="Node3D"]\n' > /tmp/godot-minimal/main.tscn
+          cp godot/export_presets.cfg /tmp/godot-minimal/export_presets.cfg
+          mkdir -p /tmp/godot-minimal/build
+          godot --headless --path /tmp/godot-minimal --editor --import --quit
+          godot --headless --verbose --path /tmp/godot-minimal --export-debug Android /tmp/godot-minimal/build/test.apk 2>&1 | tee /tmp/minimal-export.log || true
+          if test -s /tmp/godot-minimal/build/test.apk; then echo MINIMAL_EXPORT_OK; else echo MINIMAL_EXPORT_FAILED; fi
       - name: Export debug APK
         working-directory: godot
         run: |
