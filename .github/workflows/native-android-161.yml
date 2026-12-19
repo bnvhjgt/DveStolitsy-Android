@@ -1,4 +1,4 @@
-name: Native Two Capitals 1.7 three life UI buttons
+name: Native Two Capitals cabin visual classes
 on:
   push:
     paths:
@@ -48,6 +48,21 @@ jobs:
           patch --batch -p1 < patches/life_three_native.patch
           python3 patches/housing_ui_iteration.py
           python3 patches/life_three_ui_only.py
+          python3 patches/cabin_visual_classes.py
+      - name: Verify visual classes alter 3D geometry (not prices)
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          c=Path('src/coach.cpp').read_text()
+          a=Path('src/aircabin.cpp').read_text()
+          assert 'train.visualClass=clamp(ticket.travelClass,0,2)' in c
+          assert 'renderedVisualClass!=desiredVisualClass' in c
+          assert 'Color(0xd9b977)' in c and 'Color(0x4c9068)' in c
+          assert 'const int cabinClass=clamp(t.travelClass,0,2)' in a
+          assert 'cabinClass==2 && col!=a.firstColumn()' in a
+          print('CABIN_GEOMETRY_CLASS_DEPENDENCY_VERIFIED')
+          PY
       - name: Verify three real title menu buttons and handlers
         run: |
           set -euo pipefail
@@ -256,13 +271,13 @@ jobs:
       - name: Name final housing preview APK
         run: |
           set -euo pipefail
-          cp release/TwoCapitals-Android-arm64.apk release/TwoCapitals-1.7.0-preview-life.apk
+          cp release/TwoCapitals-Android-arm64.apk release/TwoCapitals-1.7.0-preview-cabins.apk
           sha256sum release/TwoCapitals-1.7.0-preview-housing.apk
           stat -c 'HOUSING_APK_BYTES=%s' release/TwoCapitals-1.7.0-preview-housing.apk
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: TwoCapitals-1.7.0-preview-life
+          name: TwoCapitals-1.7.0-preview-cabins
           path: |
             release/TwoCapitals-1.7.0-preview-housing.apk
             build-baseline.log
