@@ -44,6 +44,7 @@ jobs:
           python3 patches/intercity_ticket_ui.py
           python3 patches/m10_express_3d.py
           python3 patches/russia_life_taxi_native.py
+          patch --batch -p1 < patches/life_three_native.patch
       - name: Validate native intercity routing and fare rules
         run: |
           set -euo pipefail
@@ -133,6 +134,20 @@ jobs:
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify release/TwoCapitals-Android-arm64.apk
           sha256sum release/TwoCapitals-Android-arm64.apk
           stat -c 'APK_BYTES=%s' release/TwoCapitals-Android-arm64.apk
+      - name: Verify three new gameplay systems inside APK
+        run: |
+          set -euo pipefail
+          unzip -p release/TwoCapitals-Android-arm64.apk lib/arm64-v8a/libmain.so > /tmp/libmain.so
+          unzip -p release/TwoCapitals-Android-arm64.apk lib/arm64-v8a/liboryon.so > /tmp/liboryon.so
+          echo '=== libmain.so feature strings ==='
+          strings /tmp/libmain.so | grep 'DV170_' || true
+          echo '=== liboryon.so feature strings ==='
+          for marker in DV170_HOUSING DV170_SERVICE DV170_CONCERT; do
+            strings /tmp/liboryon.so | grep "$marker" || { echo "MISSING_NATIVE_MARKER=$marker"; exit 1; }
+          done
+          echo NATIVE_THREE_SYSTEMS_VERIFIED
+          stat -c 'NATIVE_LIB_BYTES=%s' /tmp/liboryon.so
+          sha256sum /tmp/libmain.so /tmp/liboryon.so
       - name: Audit actual packaged native libraries and feature labels
         run: |
           set -euo pipefail
