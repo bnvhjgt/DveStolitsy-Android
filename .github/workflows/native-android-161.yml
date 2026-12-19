@@ -126,6 +126,27 @@ jobs:
           for asset in world.dwm voices.dvb ru-0.22.zip; do
             test -s "data/$asset" || { echo "FULL_ASSET_MISSING: data/$asset"; exit 1; }
           done
+      - name: Configure stable APK signing identity and version
+        env:
+          DV_SIGN_P12_BASE64: ${{ secrets.DV_SIGN_P12_BASE64 }}
+          DV_SIGN_PASSWORD: ${{ secrets.DV_SIGN_PASSWORD }}
+        run: |
+          set -euo pipefail
+          python3 patches/configure_ci_signing.py
+          python3 - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+          manifest=Path('android/AndroidManifest.xml')
+          text=manifest.read_text()
+          code=17000000+int(os.environ['GITHUB_RUN_NUMBER'])
+          text,n1=re.subn(r'android:versionCode="\d+"',f'android:versionCode="{code}"',text,count=1)
+          text,n2=re.subn(r'android:versionName="[^"]+"','android:versionName="1.7.0-preview"',text,count=1)
+          assert n1==1 and n2==1
+          manifest.write_text(text)
+          print('APK_VERSION_CODE',code)
+          PY
+          echo DV_SIGN_DIR=/tmp/twocapitals-signing >> "$GITHUB_ENV"
       - name: Build baseline APK
         run: |
           set -o pipefail
