@@ -33,7 +33,7 @@ jobs:
             mv /tmp/android-tools/cmdline-tools "$SDK/cmdline-tools/latest"
           fi
           yes | "$SDKMANAGER" --sdk_root="$SDK" --licenses >/dev/null || true
-          "$SDKMANAGER" --sdk_root="$SDK" 'platform-tools' 'platforms;android-34' 'build-tools;34.0.0'
+          "$SDKMANAGER" --sdk_root="$SDK" 'platform-tools' 'platforms;android-34' 'platforms;android-33' 'build-tools;34.0.0' 'build-tools;33.0.2' 'ndk;23.2.8568313'
       - name: Configure Godot Android SDK
         run: |
           mkdir -p ~/.config/godot
@@ -51,6 +51,15 @@ jobs:
       - name: Import resources
         working-directory: godot
         run: godot --headless --editor --import --quit
+      - name: Diagnose Android export settings
+        working-directory: godot
+        run: |
+          echo 'Android SDK packages:'
+          ls -la "$ANDROID_SDK_ROOT/build-tools" "$ANDROID_SDK_ROOT/platforms" "$ANDROID_SDK_ROOT/ndk" || true
+          echo 'Signing key:'
+          ls -l "$HOME/.android/debug.keystore"
+          echo 'Preset:'
+          grep -E '^(name|platform|keystore/debug|keystore/debug_user|keystore/debug_password|package/unique_name)=' export_presets.cfg
       - name: Export debug APK
         working-directory: godot
         run: |
