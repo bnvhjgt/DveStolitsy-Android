@@ -1,4 +1,4 @@
-name: Native Two Capitals 1.6.1 experimental lite
+name: Native Two Capitals 1.6.1 full baseline
 on:
   push:
     paths:
@@ -45,44 +45,12 @@ jobs:
           tar -xzf /tmp/SDL2.tar.gz
           curl -fL --retry 5 -o android/vosk-android-0.3.75.aar https://repo.maven.apache.org/maven2/com/alphacephei/vosk-android/0.3.75/vosk-android-0.3.75.aar
           echo 'ab2f8b91ac8051561aa325546b35fed9a68b36b8121bac5c6fb927525c4adfad  android/vosk-android-0.3.75.aar' | sha256sum -c -
-      - name: Prepare experimental lite assets (not full 1.6.1)
+      - name: Verify full game assets
         run: |
           set -euo pipefail
-          mkdir -p data
-          for asset in address.dva city.dvc district.dvc globe.dvw guide.dvg routes.dvr cover.jpg; do
-            if test -s "$asset"; then cp "$asset" data/; fi
+          for asset in world.dwm voices.dvb ru-0.22.zip; do
+            test -s "data/$asset" || { echo "FULL_ASSET_MISSING: data/$asset"; exit 1; }
           done
-          for asset in reel0.dvr reel1.dvr reel2.dvr reel3.dvr reel4.dvr reel5.dvr; do
-            if test -s "$asset"; then cp "$asset" data/; fi
-          done
-          find . -type f \( -iname '*.ttf' -o -iname '*.otf' \) -print | head -30
-          for font in LumaUI-Regular.ttf; do
-            if test ! -s "data/$font"; then
-              source=$(find art -type f -name "$font" -print -quit 2>/dev/null || true)
-              if test -n "$source"; then cp "$source" "data/$font"; fi
-            fi
-          done
-          python3 - <<'PY'
-          from pathlib import Path
-          import hashlib
-          p=Path('android/build.py')
-          src=p.read_text()
-          missing=[]
-          for filename in ['world.dwm','voices.dvb','ru-0.22.zip']:
-              path=Path('data')/filename
-              if not path.exists():
-                  path.write_bytes(b'')
-                  missing.append(filename)
-          # Experimental build only: bypass expected hash checks for missing
-          # data. Never use this build to claim a full game.
-          import re
-          for filename in missing:
-              expr=r"digest\(root/'data/"+re.escape(filename)+r"'\)\s*!=\s*'([a-f0-9]{64})'"
-              src,count=re.subn(expr,'False',src)
-              print('LITE_MISSING',filename,'hash_checks_disabled',count)
-          p.write_text(src)
-          Path('LITE_BUILD_WARNING.txt').write_text('EXPERIMENTAL INCOMPLETE BUILD: missing '+', '.join(missing)+'\\n')
-          PY
       - name: Build baseline APK
         run: |
           set -o pipefail
@@ -94,9 +62,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: TwoCapitals-1.6.1-experimental-lite
+          name: TwoCapitals-1.6.1-native-full-baseline
           path: |
             release/*.apk
             build-baseline.log
-            LITE_BUILD_WARNING.txt
           if-no-files-found: warn
