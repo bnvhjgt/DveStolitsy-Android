@@ -107,6 +107,22 @@ const previousRealMenu=openMenu;openMenu=function(mode){if(mode==='realism')retu
 const realButton=document.createElement('button');realButton.textContent='Реализм';realButton.onclick=()=>openMenu('realism');$('right').appendChild(realButton);
 realSync();realNormalize();save();
 
+
+/* Android flight scene: stays in the same scope as the game state. */
+const flightPhases=['Регистрация','Посадка','Разбег','Набор высоты','Полёт','Снижение','Прибытие'];
+let flightPhase=0,flightCamera=0;
+const flightOverlay=document.createElement('section');
+flightOverlay.id='flightOverlay';
+flightOverlay.style.cssText='display:none;position:fixed;inset:0;z-index:90;background:linear-gradient(#74a7cc,#c7e3ef 58%,#526b5a 59%,#374735);color:white;font:16px system-ui;text-align:center;overflow:auto';
+flightOverlay.innerHTML='<div style="background:#10273edb;padding:16px"><strong id="flightRoute"></strong><p id="flightStage"></p></div><div id="flightPicture" style="min-height:42vh;display:flex;align-items:center;justify-content:center;font-size:clamp(45px,15vw,130px);text-shadow:0 5px 20px #234">✈</div><p id="flightCaption" style="padding:10px;background:#10273e99">Пассажиры проходят регистрацию</p><div style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:12px"><button id="flightNext">Следующий этап</button><button id="flightCamera">Сменить камеру</button><button id="flightTalk">Экипаж</button></div>';
+document.body.appendChild(flightOverlay);
+function updateFlight(){document.getElementById('flightRoute').textContent=trip.from+' → '+trip.to;document.getElementById('flightStage').textContent=flightPhases[flightPhase]+' · '+(flightPhase+1)+'/7';document.getElementById('flightPicture').textContent=flightPhase<2?'🏢':flightPhase===6?'🛬':flightCamera%2?'🪟':'✈';document.getElementById('flightCaption').textContent=['Предъявите билет на стойке регистрации','Пройдите к выходу на посадку','Самолёт разгоняется по полосе','Набираем высоту','Полёт проходит в штатном режиме','Начинаем снижение','Добро пожаловать в город прибытия'][flightPhase];document.getElementById('flightNext').textContent=flightPhase===6?'Завершить перелёт':'Следующий этап';}
+const baseStartTrip=startTrip;
+startTrip=function(mode){baseStartTrip(mode);if(mode==='Самолёт'&&trip&&trip.mode==='Самолёт'){flightPhase=0;flightCamera=0;flightOverlay.style.display='block';updateFlight();}};
+document.getElementById('flightNext').onclick=()=>{if(!trip)return;if(flightPhase<6){flightPhase++;updateFlight();}else{flightOverlay.style.display='none';finishTrip();}};
+document.getElementById('flightCamera').onclick=()=>{flightCamera++;updateFlight();};
+document.getElementById('flightTalk').onclick=()=>{document.getElementById('flightCaption').textContent=['Просим пристегнуть ремни.','Приятного путешествия!','Спасибо, что выбрали наш рейс.'][flightPhase%3];};
+
 })();
 </script>
-<script src="flight_scene.js"></script></body></html>
+</body></html>
