@@ -1,4 +1,4 @@
-name: Native Two Capitals cabin visual classes
+name: Native Two Capitals Russia cities catalog iteration
 on:
   push:
     paths:
@@ -49,6 +49,21 @@ jobs:
           python3 patches/housing_ui_iteration.py
           python3 patches/life_three_ui_only.py
           python3 patches/cabin_visual_classes.py
+          cp patches/russia_cities.hpp src/russia_cities.hpp
+          python3 patches/russia_cities_ui.py
+      - name: Verify city list is connected to real title menu
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          m=Path('src/menus.cpp').read_text()
+          d=Path('src/daily.cpp').read_text()
+          h=Path('src/russia_cities.hpp').read_text()
+          assert '"Города России"' in m and 'openLife(RussiaCitiesTab)' in m
+          assert 'l.tab==RussiaCitiesTab' in d and 'russiaDistanceKm' in d
+          assert h.count('{"')==68
+          print('RUSSIA_CITIES_UI_CONNECTED 68')
+          PY
       - name: Verify visual classes alter 3D geometry (not prices)
         run: |
           set -euo pipefail
@@ -208,7 +223,7 @@ jobs:
           from pathlib import Path
           manifest=Path('android/AndroidManifest.xml')
           text=manifest.read_text()
-          code=17000025
+          code=17000026
           text,n1=re.subn(r'android:versionCode="\d+"',f'android:versionCode="{code}"',text,count=1)
           text,n2=re.subn(r'android:versionName="[^"]+"','android:versionName="1.7.0-preview"',text,count=1)
           assert n1==1 and n2==1
@@ -237,6 +252,17 @@ jobs:
           echo NATIVE_THREE_SYSTEMS_VERIFIED
           stat -c 'NATIVE_LIB_BYTES=%s' /tmp/liboryon.so
           sha256sum /tmp/libmain.so /tmp/liboryon.so
+      - name: Verify cities UI in actual packaged APK
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from zipfile import ZipFile
+          with ZipFile('release/TwoCapitals-Android-arm64.apk') as z:
+              b=z.read('lib/arm64-v8a/libmain.so')
+          for city in ('Города России','Казань','Екатеринбург','Владивосток','Якутск'):
+              assert city.encode() in b,city
+              print('APK_CITY_PRESENT',city)
+          PY
       - name: Verify all three menu labels and actions in packaged APK
         run: |
           set -euo pipefail
@@ -271,13 +297,13 @@ jobs:
       - name: Name final housing preview APK
         run: |
           set -euo pipefail
-          cp release/TwoCapitals-Android-arm64.apk release/TwoCapitals-1.7.0-preview-cabins.apk
+          cp release/TwoCapitals-Android-arm64.apk release/TwoCapitals-1.7.0-preview-cities.apk
           sha256sum release/TwoCapitals-1.7.0-preview-cabins.apk
           stat -c 'HOUSING_APK_BYTES=%s' release/TwoCapitals-1.7.0-preview-cabins.apk
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: TwoCapitals-1.7.0-preview-cabins
+          name: TwoCapitals-1.7.0-preview-cities
           path: |
             release/TwoCapitals-1.7.0-preview-cabins.apk
             build-baseline.log
