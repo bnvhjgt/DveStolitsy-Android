@@ -55,6 +55,13 @@ jobs:
           for asset in reel0.dvr reel1.dvr reel2.dvr reel3.dvr reel4.dvr reel5.dvr; do
             if test -s "$asset"; then cp "$asset" data/; fi
           done
+          find . -type f \( -iname '*.ttf' -o -iname '*.otf' \) -print | head -30
+          for font in LumaUI-Regular.ttf; do
+            if test ! -s "data/$font"; then
+              source=$(find art -type f -name "$font" -print -quit 2>/dev/null || true)
+              if test -n "$source"; then cp "$source" "data/$font"; fi
+            fi
+          done
           python3 - <<'PY'
           from pathlib import Path
           import hashlib
