@@ -1,4 +1,4 @@
-name: Native Two Capitals intercity ticket UI
+name: Native Two Capitals M10 3D express bus
 on:
   push:
     paths:
@@ -42,6 +42,7 @@ jobs:
           python3 patches/airline_classes_native.py
           cp patches/intercity_catalog.hpp src/intercity_catalog.hpp
           python3 patches/intercity_ticket_ui.py
+          python3 patches/m10_express_3d.py
       - name: Validate native intercity routing and fare rules
         run: |
           set -euo pipefail
@@ -134,7 +135,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: TwoCapitals-intercity-ticket-ui
+          name: TwoCapitals-M10-3D-express
           path: |
             release/*.apk
             build-baseline.log
