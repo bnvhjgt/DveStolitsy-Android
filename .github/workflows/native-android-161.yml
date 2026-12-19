@@ -1,4 +1,4 @@
-name: Native Two Capitals 1.7 fresh-install preview
+name: Native Two Capitals 1.7 housing UI iteration
 on:
   push:
     paths:
@@ -46,6 +46,23 @@ jobs:
           python3 patches/expose_m10_express_ui.py
           python3 patches/russia_life_taxi_native.py
           patch --batch -p1 < patches/life_three_native.patch
+          python3 patches/housing_ui_iteration.py
+      - name: Verify housing button screen payment and save integration
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          d=Path('src/daily.cpp').read_text()
+          h=Path('src/life.hpp').read_text()
+          l=Path('src/life.cpp').read_text()
+          for marker in ('housingButton?"Жильё"', 'openLife(i==10?HousingTab:i)',
+                         'l.tab==HousingTab', 'Арендовать', 'case 24:', 'case 25:',
+                         'l.housing.nextRentDay=l.days+30', 'DV170_HOUSING rented'):
+              assert marker in d,marker
+          assert 'HousingTab' in h and 'kind==4?15000' in h
+          assert 'housing.kind>4' in l and 'LIFE3' in l
+          print('HOUSING_UI_PAYMENT_SAVE_SOURCE_PASS')
+          PY
       - name: Verify express route is actually wired to bus menu
         run: |
           set -euo pipefail
@@ -190,17 +207,36 @@ jobs:
           echo NATIVE_THREE_SYSTEMS_VERIFIED
           stat -c 'NATIVE_LIB_BYTES=%s' /tmp/liboryon.so
           sha256sum /tmp/libmain.so /tmp/liboryon.so
+      - name: Verify housing UI and rental strings in packaged APK
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from zipfile import ZipFile
+          apk='release/TwoCapitals-Android-arm64.apk'
+          with ZipFile(apk) as z:
+              b=z.read('lib/arm64-v8a/libmain.so')
+          for marker in ('Жильё','Аренда жилья','Хрущёвка','Комната','Арендовать',
+                         'DV170_HOUSING rented=%d next=%d'):
+              assert marker.encode() in b, 'APK_HOUSING_MISSING '+marker
+              print('APK_HOUSING_PRESENT',marker)
+          PY
       - name: Audit actual packaged native libraries and feature labels
         run: |
           set -euo pipefail
           python3 patches/audit_apk_native.py
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs release/TwoCapitals-Android-arm64.apk | grep 'Signer #1 certificate SHA-256 digest'
           grep -n 'versionCode\|versionName' android/AndroidManifest.xml
+      - name: Name final housing preview APK
+        run: |
+          set -euo pipefail
+          cp release/TwoCapitals-Android-arm64.apk release/TwoCapitals-1.7.0-preview-housing.apk
+          sha256sum release/TwoCapitals-1.7.0-preview-housing.apk
+          stat -c 'HOUSING_APK_BYTES=%s' release/TwoCapitals-1.7.0-preview-housing.apk
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: TwoCapitals-1.7-preview-FRESH-INSTALL
+          name: TwoCapitals-1.7.0-preview-housing
           path: |
-            release/*.apk
+            release/TwoCapitals-1.7.0-preview-housing.apk
             build-baseline.log
           if-no-files-found: warn
