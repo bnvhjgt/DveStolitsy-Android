@@ -1,7 +1,7 @@
-# Две столицы 3D — Godot Android
+# Две столицы 3D v0.4
 
-Native Godot 4.2.2 prototype in godot/ directory. The original WebView Android project remains in app/.
+Full Godot v0.4 source in `godot/`: city data, road graph, traffic, bank, player, shaders, day/night and Android export.
 
-GitHub Actions: .github/workflows/build-godot-apk.yml
+Main scene: `scenes/main.tscn`. Godot 4.3, GL Compatibility, ETC2/ASTC enabled.
 
-Open godot/project.godot with Godot or download the debug APK from Actions artifacts after a successful build.
+The old WebView prototype remains in the repository root. Use `godot/project.godot` for the native game.
