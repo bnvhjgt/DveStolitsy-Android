@@ -1,4 +1,4 @@
-name: Native Two Capitals M10 3D express bus
+name: Native Two Capitals taxi tiers 3D
 on:
   push:
     paths:
@@ -43,6 +43,7 @@ jobs:
           cp patches/intercity_catalog.hpp src/intercity_catalog.hpp
           python3 patches/intercity_ticket_ui.py
           python3 patches/m10_express_3d.py
+          python3 patches/russia_life_taxi_native.py
       - name: Validate native intercity routing and fare rules
         run: |
           set -euo pipefail
@@ -135,7 +136,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: TwoCapitals-M10-3D-express
+          name: TwoCapitals-taxi-tiers-3D
           path: |
             release/*.apk
             build-baseline.log
