@@ -1,4 +1,4 @@
-name: Native Two Capitals 1.7 housing UI iteration
+name: Native Two Capitals 1.7 three life UI buttons
 on:
   push:
     paths:
@@ -47,6 +47,21 @@ jobs:
           python3 patches/russia_life_taxi_native.py
           patch --batch -p1 < patches/life_three_native.patch
           python3 patches/housing_ui_iteration.py
+          python3 patches/life_three_ui_only.py
+      - name: Verify three real title menu buttons and handlers
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          m=Path('src/menus.cpp').read_text()
+          d=Path('src/daily.cpp').read_text()
+          for title,tab in [('Жильё','HousingTab'),('Служба','ServiceTab'),('Концерты','ConcertTab')]:
+              assert f'"{title}"' in m and f'openLife({tab})' in m
+              assert f'l.tab=={tab}' in d
+          for action in ('act(20)','act(22)','act(23)'):
+              assert action in d,action
+          print('THREE_LIFE_TITLE_BUTTONS_AND_ACTIONS_CONNECTED')
+          PY
       - name: Verify housing button screen payment and save integration
         run: |
           set -euo pipefail
@@ -178,7 +193,7 @@ jobs:
           from pathlib import Path
           manifest=Path('android/AndroidManifest.xml')
           text=manifest.read_text()
-          code=17000000+int(os.environ['GITHUB_RUN_NUMBER'])
+          code=17000025
           text,n1=re.subn(r'android:versionCode="\d+"',f'android:versionCode="{code}"',text,count=1)
           text,n2=re.subn(r'android:versionName="[^"]+"','android:versionName="1.7.0-preview"',text,count=1)
           assert n1==1 and n2==1
@@ -207,6 +222,18 @@ jobs:
           echo NATIVE_THREE_SYSTEMS_VERIFIED
           stat -c 'NATIVE_LIB_BYTES=%s' /tmp/liboryon.so
           sha256sum /tmp/libmain.so /tmp/liboryon.so
+      - name: Verify all three menu labels and actions in packaged APK
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from zipfile import ZipFile
+          with ZipFile('release/TwoCapitals-Android-arm64.apk') as z:
+              b=z.read('lib/arm64-v8a/libmain.so')
+          for marker in ('Жильё','Служба','Концерты','Начать службу','Посетить концерт',
+                         'Арендовать','DV170_HOUSING','DV170_SERVICE','DV170_CONCERT'):
+              assert marker.encode('utf-8') in b, 'APK_UI3_MISSING '+marker
+              print('APK_UI3_PRESENT',marker)
+          PY
       - name: Verify housing UI and rental strings in packaged APK
         run: |
           set -euo pipefail
@@ -229,13 +256,13 @@ jobs:
       - name: Name final housing preview APK
         run: |
           set -euo pipefail
-          cp release/TwoCapitals-Android-arm64.apk release/TwoCapitals-1.7.0-preview-housing.apk
+          cp release/TwoCapitals-Android-arm64.apk release/TwoCapitals-1.7.0-preview-life.apk
           sha256sum release/TwoCapitals-1.7.0-preview-housing.apk
           stat -c 'HOUSING_APK_BYTES=%s' release/TwoCapitals-1.7.0-preview-housing.apk
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: TwoCapitals-1.7.0-preview-housing
+          name: TwoCapitals-1.7.0-preview-life
           path: |
             release/TwoCapitals-1.7.0-preview-housing.apk
             build-baseline.log
