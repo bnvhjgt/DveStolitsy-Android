@@ -1,4 +1,4 @@
-name: Build Android APK
+name: Reborn v0.7 Gradle APK (separate legacy game)
 on:
   workflow_dispatch:
   push:
