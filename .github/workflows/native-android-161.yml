@@ -1,4 +1,4 @@
-name: Native Two Capitals 1.7 three systems verification
+name: Native Two Capitals 1.7 fresh-install preview
 on:
   push:
     paths:
@@ -144,7 +144,17 @@ jobs:
           DV_SIGN_PASSWORD: ${{ secrets.DV_SIGN_PASSWORD }}
         run: |
           set -euo pipefail
-          python3 patches/configure_ci_signing.py
+          if [[ -n "$DV_SIGN_P12_BASE64" && -n "$DV_SIGN_PASSWORD" ]]; then
+            python3 patches/configure_ci_signing.py
+            echo DV_SIGN_DIR=/tmp/twocapitals-signing >> "$GITHUB_ENV"
+            echo "APK_SIGNING_MODE=persistent (updates supported when installed certificate matches)"
+          elif [[ -z "$DV_SIGN_P12_BASE64" && -z "$DV_SIGN_PASSWORD" ]]; then
+            echo "::warning::APK_SIGNING_MODE=temporary. Fresh install ONLY. Previous app must be uninstalled; app data may be lost."
+            echo "APK_SIGNING_MODE=temporary" >> "$GITHUB_ENV"
+          else
+            echo "::error::Partial signing configuration: both secrets must be set together"
+            exit 1
+          fi
           python3 - <<'PY'
           import os
           import re
@@ -158,7 +168,6 @@ jobs:
           manifest.write_text(text)
           print('APK_VERSION_CODE',code)
           PY
-          echo DV_SIGN_DIR=/tmp/twocapitals-signing >> "$GITHUB_ENV"
       - name: Build baseline APK
         run: |
           set -o pipefail
@@ -190,7 +199,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: TwoCapitals-taxi-tiers-3D
+          name: TwoCapitals-1.7-preview-FRESH-INSTALL
           path: |
             release/*.apk
             build-baseline.log
