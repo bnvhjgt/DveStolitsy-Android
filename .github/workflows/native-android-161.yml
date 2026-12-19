@@ -147,7 +147,12 @@ jobs:
       - name: SDL2 and Vosk
         run: |
           set -euo pipefail
-          curl -fL --retry 5 -o /tmp/SDL2.tar.gz https://github.com/libsdl-org/SDL/releases/download/release-2.32.10/SDL2-2.32.10.tar.gz
+          # GitHub release assets can return HTTP 429 on shared Actions IPs.
+          # Prefer SDL's official mirror and fall back to GitHub release.
+          if ! curl -fL --retry 3 --retry-all-errors --retry-delay 3 -o /tmp/SDL2.tar.gz https://www.libsdl.org/release/SDL2-2.32.10.tar.gz; then
+            curl -fL --retry 5 --retry-all-errors --retry-delay 5 -o /tmp/SDL2.tar.gz https://github.com/libsdl-org/SDL/releases/download/release-2.32.10/SDL2-2.32.10.tar.gz
+          fi
+          tar -tzf /tmp/SDL2.tar.gz >/dev/null
           tar -xzf /tmp/SDL2.tar.gz
           curl -fL --retry 5 -o android/vosk-android-0.3.75.aar https://repo.maven.apache.org/maven2/com/alphacephei/vosk-android/0.3.75/vosk-android-0.3.75.aar
           echo 'ab2f8b91ac8051561aa325546b35fed9a68b36b8121bac5c6fb927525c4adfad  android/vosk-android-0.3.75.aar' | sha256sum -c -
