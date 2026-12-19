@@ -133,6 +133,12 @@ jobs:
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify release/TwoCapitals-Android-arm64.apk
           sha256sum release/TwoCapitals-Android-arm64.apk
           stat -c 'APK_BYTES=%s' release/TwoCapitals-Android-arm64.apk
+      - name: Audit actual packaged native libraries and feature labels
+        run: |
+          set -euo pipefail
+          python3 patches/audit_apk_native.py
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs release/TwoCapitals-Android-arm64.apk | grep 'Signer #1 certificate SHA-256 digest'
+          grep -n 'versionCode\|versionName' android/AndroidManifest.xml
       - uses: actions/upload-artifact@v4
         if: always()
         with:
