@@ -1,4 +1,4 @@
-name: Native Two Capitals paid Russia city travel
+name: Native Two Capitals walking progress iteration
 on:
   push:
     paths:
@@ -52,6 +52,20 @@ jobs:
           cp patches/russia_cities.hpp src/russia_cities.hpp
           python3 patches/russia_cities_ui.py
           python3 patches/russia_city_paid_travel.py
+          python3 patches/russia_walking_progress.py
+      - name: Verify virtual walking progress and save
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          d=Path('src/daily.cpp').read_text()
+          l=Path('src/life.cpp').read_text()
+          for token in ('Начать пеший путь','Пешком +5 км','walkProgressKm+=5.',
+                        'life.virtualCity=selectedCity','saveState()'):
+              assert token in d,token
+          assert 'WALKV1' in l
+          print('WALKING_UI_PROGRESS_SAVE_CONNECTED')
+          PY
       - name: Verify city travel is paid and persisted
         run: |
           set -euo pipefail
@@ -243,7 +257,7 @@ jobs:
           from pathlib import Path
           manifest=Path('android/AndroidManifest.xml')
           text=manifest.read_text()
-          code=17000027
+          code=17000028
           text,n1=re.subn(r'android:versionCode="\d+"',f'android:versionCode="{code}"',text,count=1)
           text,n2=re.subn(r'android:versionName="[^"]+"','android:versionName="1.7.0-preview"',text,count=1)
           assert n1==1 and n2==1
@@ -317,14 +331,14 @@ jobs:
       - name: Name and checksum city-travel APK
         run: |
           set -euo pipefail
-          cp release/TwoCapitals-Android-arm64.apk release/TwoCapitals-1.7.0-preview-city-travel.apk
-          sha256sum release/TwoCapitals-1.7.0-preview-city-travel.apk
-          stat -c 'CITY_TRAVEL_APK_BYTES=%s' release/TwoCapitals-1.7.0-preview-city-travel.apk
+          cp release/TwoCapitals-Android-arm64.apk release/TwoCapitals-1.7.0-preview-walking.apk
+          sha256sum release/TwoCapitals-1.7.0-preview-walking.apk
+          stat -c 'CITY_TRAVEL_APK_BYTES=%s' release/TwoCapitals-1.7.0-preview-walking.apk
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: TwoCapitals-1.7.0-preview-city-travel
+          name: TwoCapitals-1.7.0-preview-walking
           path: |
-            release/TwoCapitals-1.7.0-preview-city-travel.apk
+            release/TwoCapitals-1.7.0-preview-walking.apk
             build-baseline.log
           if-no-files-found: warn
