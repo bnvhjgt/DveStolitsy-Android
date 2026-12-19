@@ -1,4 +1,4 @@
-name: Native Two Capitals international FX prototype
+name: Native Two Capitals airline catalog prototype
 on:
   push:
     paths:
@@ -37,6 +37,8 @@ jobs:
           set -euo pipefail
           python3 patches/megafix_161.py
           python3 patches/international_fx_v170.py
+          cp patches/airlines_catalog.hpp src/airlines_catalog.hpp
+          python3 patches/airlines_native_patch.py
       - name: Install SDK and NDK
         run: |
           set -euo pipefail
@@ -124,7 +126,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: TwoCapitals-international-FX-prototype
+          name: TwoCapitals-airlines-native-prototype
           path: |
             release/*.apk
             build-baseline.log
