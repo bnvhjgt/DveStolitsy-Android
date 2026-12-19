@@ -43,7 +43,6 @@ jobs:
           cp patches/intercity_catalog.hpp src/intercity_catalog.hpp
           python3 patches/intercity_ticket_ui.py
           python3 patches/m10_express_3d.py
-          python3 patches/native_taxi_classes.py
           python3 patches/russia_life_taxi_native.py
       - name: Validate native intercity routing and fare rules
         run: |
