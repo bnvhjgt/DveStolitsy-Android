@@ -43,8 +43,20 @@ jobs:
           cp patches/intercity_catalog.hpp src/intercity_catalog.hpp
           python3 patches/intercity_ticket_ui.py
           python3 patches/m10_express_3d.py
+          python3 patches/expose_m10_express_ui.py
           python3 patches/russia_life_taxi_native.py
           patch --batch -p1 < patches/life_three_native.patch
+      - name: Verify express route is actually wired to bus menu
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          tickets=Path('src/tickets.cpp').read_text()
+          atlas=Path('src/atlas.cpp').read_text()
+          assert 'Экспресс М-10' in tickets and 'ticketFor(Bus,i,source)' in tickets
+          assert 'М-10Э' in atlas and 'express.prepare()' in atlas
+          print('M10_3D_ROUTE_MENU_CONNECTED')
+          PY
       - name: Validate native intercity routing and fare rules
         run: |
           set -euo pipefail
