@@ -47,14 +47,11 @@
 +    service.tick(days-previousDay);
 +    housing.tick(days,pocket);
      if(active){
-@@ -62,4 +64,7 @@
- void Life::message(const string& s,double t){alert=s;alertTime=t+4.5;}
- void Life::encode(ostream& out)const{
-     out<<"EXTRA "<<owned<<" "<<boat<<" "<<riverD<<"\n";
+@@ -63,1 +63,4 @@
+     out<<"EXTRA "<<owned<<" "<<boat<<" "<<riverD<<"\\n";
 +    out<<"LIFE3 1 "<<housing.kind<<" "<<housing.nextRentDay
 +       <<" "<<service.serving<<" "<<service.daysServed<<" "<<service.rank
-+       <<" "<<concerts.visits<<" "<<concerts.lastTicket<<"\n";
-     out<<"LIFE 1 "<<active<<" "<<imperial<<" "<<days<<" "<<weather<<" "<<selectedJob<<" "<<job<<" "<<lessons
++       <<" "<<concerts.visits<<" "<<concerts.lastTicket<<"\\n";
 @@ -74,4 +79,13 @@
          istringstream aux(data.substr(p+7));
          if(!(aux>>owned>>boat>>riverD) || boat<0 || boat>5 || !(riverD>=0 && riverD<1e12))return false;
@@ -71,10 +68,7 @@
      auto off=data.find("\nLIFE ");
 --- a/src/daily.cpp
 +++ b/src/daily.cpp
-@@ -109,5 +109,24 @@
-         case 10:
-             if(!(l.docs&Account)){l.message("В «Документах» можно открыть игровой счёт.",real);return;}
-             if(!pay(500))return;
+@@ -112,1 +112,20 @@
              l.vault+=500;l.message("На счёт зачислено "+l.rub(500),real);break;
 +        case 20:
 +        case 21: {
@@ -95,7 +89,6 @@
 +            l.concerts.attend(1200,l.joy);
 +            lifeChange(2.);l.message("Концерт посещён. Настроение улучшилось",real);
 +            SDL_Log("DV170_CONCERT visits=%d joy=%.1f",l.concerts.visits,l.joy);break;
-         case 11:
 @@ -196,5 +216,10 @@
          button(row(1,4,337),"Учиться",AlbumIcon,goTab(Study),PlainButton,15.);
          button(row(2,4,337),"Задания",TargetIcon,[this]{launchQuests();},InkButton,14.9);
