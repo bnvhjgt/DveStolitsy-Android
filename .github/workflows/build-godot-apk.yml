@@ -51,6 +51,22 @@ jobs:
           mkdir -p "$HOME/.android"
           keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" -alias androiddebugkey -storepass android -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US" -noprompt
           sed -i 's|keystore/debug=""|keystore/debug="/home/runner/.android/debug.keystore"|' godot/export_presets.cfg
+      - name: Ensure complete Godot v0.4 sources
+        working-directory: godot
+        run: |
+          set -e
+          for file in project.godot scenes/main.tscn scripts/world.gd scripts/player.gd scripts/day_night.gd scripts/road_graph.gd scripts/traffic.gd scripts/car.gd scripts/hud.gd shaders/building_facade.gdshader shaders/sky_clouds.gdshader data/roads_data.json data/city_data.json export_presets.cfg; do
+            test -s "$file" || { echo "ERROR: Missing full v0.4 file: $file"; exit 1; }
+          done
+          grep -q 'textures/vram_compression/import_etc2_astc=true' project.godot
+          python3 - <<'PY'
+          import json
+          roads=json.load(open('data/roads_data.json'))['roads']
+          buildings=json.load(open('data/city_data.json'))['buildings']
+          assert len(roads)==10 and sum(len(r['coords']) for r in roads)==90
+          assert len(buildings)==8
+          print('Full v0.4 source validated: 10 roads, 90 points, 8 buildings')
+          PY
       - name: Import resources
         working-directory: godot
         run: godot --headless --editor --import --quit
