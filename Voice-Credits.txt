@@ -1,0 +1,28 @@
+Две столицы · Речь и объявления
+
+В игре звучат синтезированные и отредактированные реплики, сгенерированные
+локально с помощью Piper и следующих русских голосов.
+Каталог моделей https://huggingface.co/rhasspy/piper-voices/tree/main/ru/ru_RU
+
+ru_RU-natasha-medium. Источник данных SOVA TTS, Natasha
+http://dataset.sova.ai/SOVA-TTS/natasha
+Условия CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+ru_RU-dmitri-medium и ru_RU-denis-medium. Наборы данных CC0
+https://github.com/OHF-Voice/voice-datasets
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Редакция для игры включает подготовку текста, синтез, подрезку пауз,
+адаптацию темпа и высоты, нормализацию и кодирование звука.
+Чтение названий станций может отличаться от местного произношения.
+Исходные модели синтеза и программа Piper в приложение не включены.
+Названия остановок взяты из игровых маршрутов, включая данные
+© OpenStreetMap contributors https://www.openstreetmap.org/copyright .
+
+
+Распознавание русской речи на устройстве
+Vosk © Alpha Cephei Inc. Apache License 2.0 (vosk.txt)
+https://github.com/alphacep/vosk-api
+https://repo.maven.apache.org/maven2/com/alphacephei/vosk-android/0.3.75/vosk-android-0.3.75.aar
+Модель vosk-model-small-ru-0.22, Apache License 2.0
+https://alphacephei.com/vosk/models/vosk-model-small-ru-0.22.zip
+https://alphacephei.com/vosk/models

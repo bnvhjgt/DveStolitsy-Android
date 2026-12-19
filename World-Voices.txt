@@ -1,0 +1,721 @@
+Две столицы 1.6 · Зарубежная речь
+
+Тексты написаны для игры. В озвучке использованы предварительный синтез,
+коррекция темпа и высоты, обрезка пауз, регулировка громкости, фильтры
+и сжатие в моно MP3. Реплики вымышленных людей не принадлежат реальным
+пассажирам, ведомствам или компаниям. Разные роли иногда звучат в исполнении
+одного синтетического голоса. Piper, eSpeak NG и модели TTS не поставляются
+в составе игры. Русские источники и Vosk указаны в Voice-Credits.txt.
+
+Для части реплик применены модели Meta AI Massively Multilingual Speech,
+MMS-TTS. Условия моделей CC BY-NC 4.0. Эта сборка для личного
+некоммерческого использования. Для коммерческого выпуска следует заново
+подготовить эти реплики с подходящими правами. Встроены аудиофайлы.
+https://creativecommons.org/licenses/by-nc/4.0/
+V. Pratap et al., Scaling Speech Technology to 1,000+ Languages, Meta AI, 2023
+https://arxiv.org/abs/2305.13516
+https://huggingface.co/facebook/mms-tts-tgl
+https://huggingface.co/facebook/mms-tts-tgk
+https://huggingface.co/facebook/mms-tts-som
+https://huggingface.co/facebook/mms-tts-khm
+https://huggingface.co/facebook/mms-tts-lao
+https://huggingface.co/facebook/mms-tts-dzo
+https://huggingface.co/facebook/mms-tts-div
+
+eSpeak NG, © Jonathan Duddington and contributors, GNU GPL v3 or later
+https://github.com/espeak-ng/espeak-ng
+Инструмент для подготовки аудио использован на компьютере при сборке.
+
+Piper, Rhasspy and contributors
+https://huggingface.co/rhasspy/piper-voices
+https://github.com/OHF-Voice/piper1-gpl
+https://creativecommons.org/licenses/by/4.0/
+https://creativecommons.org/publicdomain/zero/1.0/
+Карточки использованных голосов из каталога Piper с описаниями источников
+и лицензий на наборы данных приведены далее.
+
+
+----- ar_JO-clartts-medium -----
+# Model card for clartts (medium)
+
+* Language: ar_JO (Arabic, Jordan)
+* Speakers: 1
+* Quality: medium
+* Samplerate: 22,050Hz
+
+## Dataset
+
+* URL: https://www.clartts.com/
+* License: Attribution 4.0 International
+* Classical Arabic audiobook read by one male speaker. The voice keeps that reading style, including full case endings.
+
+## Training
+
+Finetuned from the rdh base model (medium quality; nl_BE, one Flemish speaker, CC0), with MRD and SDP.
+
+Default inference settings are noise_scale 0.5 and noise_w 0.333.
+
+Requires Piper 1.5 or higher.
+
+----- bg_BG-dimitar-medium -----
+# Model card for dimitar (medium)
+
+* Language: bg_BG (Bulgarian, Bulgaria)
+* Speakers: 1
+* Quality: medium
+* Samplerate: 22,050Hz
+
+## Dataset
+
+* URL: https://github.com/OHF-Voice/voice-datasets
+* License:  CC0
+
+## Training
+
+Finetuned from the rdh base model (medium quality; nl_BE, one Flemish speaker, CC0), with MRD and SDP.
+
+Default inference settings are noise_scale 0.5 and noise_w 0.333.
+
+Requires Piper 1.5 or higher.
+
+----- cs_CZ-jirka-medium -----
+# Model card for jirka (medium)
+
+* Language: cs_CZ (Czech, Czech Republic)
+* Speakers: 1
+* Quality: medium
+* Samplerate: 22,050Hz
+
+## Dataset
+
+* URL: https://github.com/OHF-Voice/voice-datasets
+* License: CC0
+
+## Training
+
+Finetuned from the U.S. English hifi_tts_92 base model (medium quality; the voice of Cori Samuel, Hi-Fi TTS reader 92), with MRD and SDP.
+
+Default inference settings are noise_scale 0.5 and noise_w 0.333.
+
+Requires Piper 1.5 or higher.
+
+----- da_DK-talesyntese-medium -----
+# Model card for talesyntese (medium)
+
+* Language: da_DK (Danish, Denmark)
+* Speakers: 1
+* Quality: medium
+* Samplerate: 22,050Hz
+
+## Dataset
+
+* URL: https://www.nb.no/sprakbanken/en/resource-catalogue/oai-nb-no-sbr-21/
+* License: CC0
+
+## Training
+
+Finetuned from U.S. English lessac voice (medium quality).
+
+----- de_DE-kerstin-medium -----
+# Model card for kerstin (medium)
+
+* Language: de_DE (German, Germany)
+* Speakers: 1
+* Quality: medium
+* Samplerate: 22,050Hz
+
+## Dataset
+
+* URL: https://github.com/OHF-Voice/voice-datasets
+* License: CC0
+
+## Training
+
+Finetuned from the U.S. English hifi_tts_92 base model (medium quality; the voice of Cori Samuel, Hi-Fi TTS reader 92), with MRD and SDP.
+
+Requires Piper 1.5 or higher.
+
+----- de_DE-thorsten-medium -----
+# Model card for thorsten (medium)
+
+* Language: de_DE (German, Germany)
+* Speakers: 1
+* Quality: medium
+* Samplerate: 22,050Hz
+
+## Dataset
+
+* URL: https://github.com/thorstenMueller/Thorsten-Voice
+* License: CC0
+
+## Training
+
+Finetuned from the rdh base model (medium quality; nl_BE, one Flemish speaker, CC0), with MRD and SDP.
+
+Default inference settings are noise_scale 0.5 and noise_w 0.333.
+
+Requires Piper 1.5 or higher.
+
+----- el_GR-rapunzelina-medium -----
+# Model card for rapunzelina (medium)
+
+* Language: el_GR (Greek, Greece)
+* Speaker: 1
+* Quality: medium
+* Samplerate: 22,050Hz
+
+## Dataset
+
+* URL: https://www.kaggle.com/datasets/bryanpark/greek-single-speaker-speech-dataset
+* License: CC0
+
+## Training
+
+Trained from scratch.
+
+----- en_GB-alba-medium -----
+# Model card for alba (medium)
+
+* Language: en_GB (English, Great Britain)
+* Speakers: 1
+* Quality: medium
+* Samplerate: 22,050Hz
+
+## Dataset
+
+* URL: https://datashare.ed.ac.uk/handle/10283/3270
+* License: https://creativecommons.org/licenses/by/4.0/
+
+## Training
+
+Finetuned from the U.S. English hifi_tts_92 base model (medium quality; the voice of Cori Samuel, Hi-Fi TTS reader 92), with MRD and SDP.
+
+Default inference settings are noise_scale 0.5 and noise_w 0.333.
+
+Requires Piper 1.5 or higher.
+
+----- en_US-bryce-medium -----
+# Model card for bryce (medium)
+
+* Language: en_US (English, United States)
+* Speakers: 1
+* Quality: medium
+* Samplerate: 22,050Hz
+
+## Dataset
+
+* License: public domain
+
+## Training
+
+See: https://brycebeattie.com/files/tts/
+
+US English male voice. Single Speaker. Finetuned for an additional 1000 epochs from an unreleased voice which had 2500 epochs. This is my voice, I only recorded about 750 samples.
+
+----- es_ES-davefx-medium -----
+# Model card for davefx (medium)
+
+* Language: es_ES (Spanish, Spain)
+* Speakers: 1
+* Quality: medium
+* Samplerate: 22,050Hz
+
+## Dataset
+
+* URL: https://github.com/OHF-Voice/voice-datasets
+* License: CC0
+
+## Training
+
+Finetuned from the rdh base model (medium quality; nl_BE, one Flemish speaker, CC0), with MRD and SDP.
+
+Default inference settings are noise_scale 0.5 and noise_w 0.333.
+
+Requires Piper 1.5 or higher.
+
+----- es_MX-ald-medium -----
+# Model card for ald (medium)
+
+* Language: es_MX (Spanish, Mexico)
+* Speakers: 1
+* Quality: medium
+* Samplerate: 22,050Hz
+
+## Dataset
+
+* URL: https://huggingface.co/datasets/rmcpantoja/Ald_Mexican_Spanish_speech_dataset
+* License: http://unlicense.org
+
+## Training
+
+Finetuned from the rdh base model (medium quality; nl_BE, one Flemish speaker, CC0), with MRD and SDP.
+
+Default inference settings are noise_scale 0.5 and noise_w 0.333.
+
+Requires Piper 1.5 or higher.
+
+----- fa_IR-amir-medium -----
+# Model card for amir (medium)
+
+* Language: fa_IR (Persian, Iran)
+* Speakers: 1
+* Quality: medium
+* Samplerate: 22,050Hz
+
+## Dataset
+
+* URL: https://datacula.com/tts-databases
+* License: CC0
+
+## Training
+
+Finetuned from the rdh base model (medium quality; nl_BE, one Flemish speaker, CC0), with MRD and SDP.
+
+Default inference settings are noise_scale 0.5 and noise_w 0.333.
+
+Requires Piper 1.5 or higher.
+
+----- fi_FI-harri-medium -----
+# Model card for harri (medium)
+
+* Language: fi_FI (Finnish, Finland)
+* Speakers: 1
+* Quality: medium
+* Samplerate: 22,050Hz
+
+## Dataset
+
+* URL: https://www.kaggle.com/bryanpark/finnish-single-speaker-speech-dataset
+* License: CC0
+
+## Training
+
+Finetuned from the rdh base model (medium quality; nl_BE, one Flemish speaker, CC0), with MRD and SDP.
+
+Default inference settings are noise_scale 0.5 and noise_w 0.333.
+
+Requires Piper 1.5 or higher.
+
+----- fr_FR-gilles-low -----
+# Model card for gilles (low)
+
+* Language: fr_FR (French, France)
+* Speakers: 1
+* Quality: low
+* Samplerate: 16,000Hz
+
+## Dataset
+
+* URL: https://www.kaggle.com/datasets/bryanpark/french-single-speaker-speech-dataset
+* License: CC0
+
+## Training
+
+Finetuned from U.S. English Ryan voice (low quality).
+
+----- fr_FR-siwis-medium -----
+# Model card for siwis (medium)
+
+* Language: fr_FR (French, France)
+* Speakers: 1
+* Quality: medium
+* Samplerate: 22,050Hz
+
+## Dataset
+
+* URL: https://datashare.is.ed.ac.uk/handle/10283/2353
+* License: CC-BY 4.0
+
+## Training
+
+Finetuned from the U.S. English hifi_tts_92 base model (medium quality; the voice of Cori Samuel, Hi-Fi TTS reader 92), with MRD and SDP.
+The 6 utterances longer than 15 seconds (of 9,763) were dropped from epoch 56 on, to allow a larger batch.
+
+Requires Piper 1.5 or higher.
+
+----- hu_HU-anna-medium -----
+# Model card for anna (medium)
+
+* Language: hu_HU (Hungarian, Hungary)
+* Speakers: 1
+* Quality: medium
+* Samplerate: 22,050Hz
+
+## Dataset
+
+* URL: https://github.com/OHF-Voice/voice-datasets
+* License: CC0
+
+## Training
+
+Finetuned from the U.S. English hifi_tts_92 base model (medium quality; the voice of Cori Samuel, Hi-Fi TTS reader 92), with MRD and SDP.
+
+Default inference settings are noise_scale 0.5 and noise_w 0.333.
+
+Requires Piper 1.5 or higher.
+
+----- it_IT-paola-medium -----
+# Model card for paola (medium)
+
+* Language: it_IT (Italian, Italy)
+* Speakers: 1
+* Quality: medium
+* Samplerate: 22,050Hz
+
+## Dataset
+
+* URL: https://github.com/OHF-Voice/voice-datasets
+* License: CC0
+
+## Training
+
+Finetuned from the U.S. English hifi_tts_92 base model (medium quality; the voice of Cori Samuel, Hi-Fi TTS reader 92), with MRD and SDP.
+
+Default inference settings are noise_scale 0.5 and noise_w 0.333.
+
+Requires Piper 1.5 or higher.
+
+----- ja_JP-kokoro-medium -----
+# Model card for kokoro (medium)
+
+* Language: ja_JP (Japanese, Japan)
+* Speakers: 1
+* Quality: medium
+* Samplerate: 22,050Hz
+
+## Dataset
+
+* URL: https://github.com/kaiidams/Kokoro-Speech-Dataset (v1.1 small, 8,810 clips, 12.1 hours)
+* Readings from LibriVox (public domain)
+* License: CC0
+
+## Training
+
+Finetuned from the rdh base model (medium quality; nl_BE, one Flemish speaker, CC0), with MRD and SDP.
+
+Default inference settings are noise_scale 0.5 and noise_w 0.333.
+
+Requires Piper 1.7.0 or higher (Japanese phonemizer).
+
+----- kk_KZ-iseke-x_low -----
+# Model card for iseke (x_low)
+
+* Language: kk_KZ (Kazakh, Kazakhstan)
+* Speakers: 1
+* Quality: x_low
+* Samplerate: 16,000Hz
+
+## Dataset
+
+* URL: https://github.com/IS2AI/Kazakh_TTS
+* License:  CC-BY-4.0
+
+## Training
+
+Trained from scratch.
+
+----- lv_LV-aivars-medium -----
+# Model card for aivars (medium)
+
+* Language: lv_LV (Latvian, Latvia)
+* Speakers: 1
+* Quality: medium
+* Samplerate: 22,050Hz
+
+## Dataset
+
+* URL: https://huggingface.co/RaivisDejus/Piper-lv_LV-Aivars-medium
+* License: CC0 1.0 Universal
+
+## Training
+
+See URL
+
+----- ne_NP-chitwan-medium -----
+# Model card for chitwan (medium)
+
+* Language: ne_NP (Nepali, Nepal)
+* Speakers: 1
+* Quality: medium
+* Samplerate: 22,050Hz
+
+## Dataset
+
+* URL: https://github.com/OHF-Voice/voice-datasets
+* License:  CC0
+
+## Training
+
+Finetuned from the rdh base model (medium quality; nl_BE, one Flemish speaker, CC0), with MRD and SDP.
+
+Default inference settings are noise_scale 0.5 and noise_w 0.333.
+
+Requires Piper 1.5 or higher.
+
+----- nl_NL-alex-medium -----
+# Model card for alex (medium)
+
+* Language: nl_NL (Dutch, Netherlands)
+* Speakers: 1
+* Quality: medium
+* Samplerate: 22,050Hz
+
+## Dataset
+
+* URL: https://github.com/OHF-Voice/voice-datasets
+* License: CC0
+
+## Training
+
+Finetuned from the rdh base model (medium quality; nl_BE, one Flemish speaker, CC0), with MRD and SDP.
+
+Default inference settings are noise_scale 0.5 and noise_w 0.333.
+
+Requires Piper 1.5 or higher.
+
+----- no_NO-nvcc-medium -----
+# Model card for nvcc (medium)
+
+* Language: no_NO (Norwegian, Norway)
+* Speakers: 10
+* Quality: medium
+* Samplerate: 22,050Hz
+
+## Dataset
+
+* URL: https://www.nb.no/sprakbanken/en/resource-catalogue/oai-nb-no-sbr-75/
+* License:  CC0
+
+## Training
+
+Trained from scratch.
+
+----- pl_PL-darkman-medium -----
+# Model card for darkman (medium)
+
+* Language: pl_PL (Polish, Poland)
+* Speakers: 1
+* Quality: medium
+* Samplerate: 22,050Hz
+
+## Dataset
+
+* URL: https://github.com/OHF-Voice/voice-datasets
+* License: CC0
+
+## Training
+
+Finetuned from the rdh base model (medium quality; nl_BE, one Flemish speaker, CC0), with MRD and SDP.
+
+Default inference settings are noise_scale 0.5 and noise_w 0.333.
+
+Requires Piper 1.5 or higher.
+
+----- pl_PL-gosia-medium -----
+# Model card for gosia (medium)
+
+* Language: pl_PL (Polish, Poland)
+* Speakers: 1
+* Quality: medium
+* Samplerate: 22,050Hz
+
+## Dataset
+
+* URL: https://github.com/OHF-Voice/voice-datasets
+* License: CC0
+
+## Training
+
+Finetuned from the U.S. English hifi_tts_92 base model (medium quality; the voice of Cori Samuel, Hi-Fi TTS reader 92), with MRD and SDP.
+
+Default inference settings are noise_scale 0.5 and noise_w 0.333.
+
+Requires Piper 1.5 or higher.
+
+----- pt_BR-faber-medium -----
+# Model card for faber (medium)
+
+* Language: pt_BR (Portuguese, Brazil)
+* Speakers: 1
+* Quality: medium
+* Samplerate: 22,050Hz
+
+## Dataset
+
+* URL: https://github.com/OHF-Voice/voice-datasets
+* License: CC0
+
+## Training
+
+Finetuned from the U.S. English hifi_tts_92 base model (medium quality; the voice of Cori Samuel, Hi-Fi TTS reader 92), with MRD and SDP.
+
+Default inference settings are noise_scale 0.5 and noise_w 0.333.
+
+Requires Piper 1.5 or higher.
+
+----- pt_PT-tugão-medium -----
+# Model card for tugão (medium)
+
+* Language: pt_PT (Portuguese, Portugal)
+* Speakers: 1
+* Quality: medium
+* Samplerate: 22,050Hz
+
+## Dataset
+
+* URL: https://github.com/OHF-Voice/voice-datasets
+* License: CC0
+
+## Training
+
+Finetuned from the U.S. English hifi_tts_92 base model (medium quality; the voice of Cori Samuel, Hi-Fi TTS reader 92), with MRD and SDP.
+
+Default inference settings are noise_scale 0.5 and noise_w 0.333.
+
+Requires Piper 1.5 or higher.
+
+----- ro_RO-mihai-medium -----
+# Model card for mihai (medium)
+
+* Language: ro_RO (Romanian, Romania)
+* Speakers: 1
+* Quality: medium
+* Samplerate: 22,050Hz
+
+## Dataset
+
+* URL: https://github.com/OHF-Voice/voice-datasets
+* License: CC0
+
+## Training
+
+Finetuned from the rdh base model (medium quality; nl_BE, one Flemish speaker, CC0), with MRD and SDP.
+
+Default inference settings are noise_scale 0.5 and noise_w 0.333.
+
+Requires Piper 1.5 or higher.
+
+----- sk_SK-lili-medium -----
+# Model card for lili (medium)
+
+* Language: sk_SK (Slovak, Slovakia)
+* Speakers: 1
+* Quality: medium
+* Samplerate: 22,050Hz
+
+## Dataset
+
+* URL: https://github.com/OHF-Voice/voice-datasets
+* License: CC0
+
+## Training
+
+Finetuned from the U.S. English hifi_tts_92 base model (medium quality; the voice of Cori Samuel, Hi-Fi TTS reader 92), with MRD and SDP.
+
+Default inference settings are noise_scale 0.5 and noise_w 0.333.
+
+Requires Piper 1.5 or higher.
+
+----- sq_AL-edon-medium -----
+# Model card for edon (medium)
+
+* Language: sq_AL (Albanian/Shqip, Albanian)
+* Speakers: 1
+* Quality: medium
+* Samplerate: 22,050Hz
+
+## Dataset
+
+* URL: https://huggingface.co/edonseki/folsh.ai
+* License: CC0
+
+## Training
+
+Finetuned from the rdh base model (medium quality; nl_BE, one Flemish speaker, CC0), with MRD and SDP.
+
+Default inference settings are noise_scale 0.5 and noise_w 0.333.
+
+Requires Piper 1.5 or higher.
+
+----- uk_UA-ukrainian_tts-medium -----
+# Model card for ukrainian_tts (medium)
+
+* Language: uk_UA (Ukrainian, Ukraine)
+* Speakers: 3
+* Quality: medium
+* Samplerate: 22,050Hz
+* Phonemes: text
+
+## Dataset
+
+* URL: https://github.com/OHF-Voice/voice-datasets
+* License: CC0
+
+## Training
+
+Trained from scratch.
+
+----- uz_UZ-cv30fd02-medium -----
+# Model card for cv30fd02 (medium)
+
+* Language: uz_UZ (Uzbek, Uzbekistan)
+* Speakers: 1
+* Quality: medium
+* Samplerate: 22,050Hz
+
+## Dataset
+
+* URL: https://commonvoice.mozilla.org/uz
+* Source: Mozilla Common Voice 27.0 (2026-09-11), Uzbek, the recordings of one contributor (client_id 30fd02023d…)
+* License: CC0 1.0
+
+Validated clips plus unvoted clips with no down-votes (21,126 utterances, 22.4 hours). A second person records on the same client_id in later clips; those were removed with a speaker-embedding filter (TitaNet-L cosine similarity). Latin-script transcripts, with all apostrophe variants folded to ASCII '.
+
+## Training
+
+Finetuned from the U.S. English hifi_tts_92 base model (medium quality; the voice of Cori Samuel, Hi-Fi TTS reader 92), with MRD and SDP.
+
+Default inference settings are noise_scale 0.5 and noise_w 0.333.
+
+Requires Piper 1.9.0 or higher: older versions read Uzbek "ch" as "t" (espeak-ng Kyrgyz IPA fix, OHF-Voice/piper1-gpl#400).
+
+----- vi_VN-vais1000-medium -----
+# Model card for vais1000 (medium)
+
+* Language: vi_VN (Vietnamese, Vietnam)
+* Speakers: 1
+* Quality: medium
+* Samplerate: 22,050Hz
+
+## Dataset
+
+* URL: https://ieee-dataport.org/documents/vais-1000-vietnamese-speech-synthesis-corpus
+* License: https://creativecommons.org/licenses/by/4.0/
+
+## Training
+
+Finetuned from the U.S. English hifi_tts_92 base model (medium quality; the voice of Cori Samuel, Hi-Fi TTS reader 92), with MRD and SDP.
+
+Default inference settings are noise_scale 0.5 and noise_w 0.333.
+
+Requires Piper 1.5 or higher.
+
+----- zh_CN-chaowen-medium -----
+# Model card for 超文 (chaowen, medium)
+
+* Language: zh_CN (Chinese, China)
+* Speakers: 1
+* Quality: medium
+* Samplerate: 22,050Hz
+
+## Dataset
+
+* URL: https://github.com/OHF-Voice/voice-datasets
+* License:  CC0
+
+## Training
+
+Finetuned from the U.S. English hifi_tts_92 base model (medium quality; the voice of Cori Samuel, Hi-Fi TTS reader 92), with MRD and SDP.
+Phonemes are pinyin (`phoneme_type: pinyin`), produced with the g2pW model.
+
+Requires Piper 1.5 or higher.
