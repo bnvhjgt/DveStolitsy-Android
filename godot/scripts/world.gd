@@ -115,7 +115,7 @@ func spawn_footprint(poly: PackedVector2Array, height: float) -> void:
 func spawn_demo_city() -> void:
 	for i in 12:
 		for side in [-1,1]:
-			var x := side * (19.0 + float(i % 3) * 7.0)
+			var x: float = float(side) * (19.0 + float(i % 3) * 7.0)
 			var z := -120.0 + i * 20.0
 			if x > 0 and z > -45 and z < -5: continue
 			spawn_box(Vector3(x, 7.5 + i % 4 * 2, z),Vector3(10,15 + i % 4 * 4,12),Color(0.55 + float(i%3)*0.05,0.60,0.66))
