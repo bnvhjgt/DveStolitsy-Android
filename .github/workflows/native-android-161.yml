@@ -1,4 +1,4 @@
-name: Native Two Capitals 1.6.1 patched (experimental)
+name: Native Two Capitals 1.7 three systems audit
 on:
   push:
     paths:
