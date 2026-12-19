@@ -1,5 +1,8 @@
 name: Native Two Capitals 1.6.1 full baseline
 on:
+  push:
+    paths:
+      - '.github/workflows/native-android-161.yml'
   workflow_dispatch:
 jobs:
   baseline:
@@ -41,55 +44,56 @@ jobs:
           tar -xzf /tmp/SDL2.tar.gz
           curl -fL --retry 5 -o android/vosk-android-0.3.75.aar https://repo.maven.apache.org/maven2/com/alphacephei/vosk-android/0.3.75/vosk-android-0.3.75.aar
           echo 'ab2f8b91ac8051561aa325546b35fed9a68b36b8121bac5c6fb927525c4adfad  android/vosk-android-0.3.75.aar' | sha256sum -c -
-      - name: Restore full game data from GitHub Release
+      - name: Restore actual assets from existing TwoCapitals-Android release
         run: |
           set -euo pipefail
           mkdir -p /tmp/native161-assets data
-          tag=""
-          for candidate in native-161-apk native-161-data; do
-            if gh release view "$candidate" >/dev/null 2>&1; then
-              tag="$candidate"
-              break
-            fi
-          done
-          if test -z "$tag"; then
-            echo 'ERROR: Publish Release native-161-apk or native-161-data with APK or the three data files.'
-            exit 1
-          fi
-          gh release download "$tag" --dir /tmp/native161-assets
+          gh release download TwoCapitals-Android -p 'TwoCapitals-Android-arm64.6.zip' --dir /tmp/native161-assets
+          ls -lh /tmp/native161-assets
+          file /tmp/native161-assets/*
+          unzip -l /tmp/native161-assets/TwoCapitals-Android-arm64.6.zip | tail -25
           python3 - <<'PY'
           from pathlib import Path
           from zipfile import ZipFile, BadZipFile
-          root=Path('/tmp/native161-assets')
-          data=Path('data')
+          from io import BytesIO
+          import hashlib, shutil
           wanted={'world.dwm':111483199,'voices.dvb':149022753,'ru-0.22.zip':46236750}
-          for name, expected in wanted.items():
-              direct=root/name
-              if direct.is_file():
-                  assert direct.stat().st_size==expected, f'{name}: wrong size'
-                  (data/name).write_bytes(direct.read_bytes())
-          missing=[name for name in wanted if not (data/name).is_file()]
-          if missing:
-              for apk in root.iterdir():
-                  if apk.suffix.lower() not in ('.apk','.zip'):
-                      continue
+          out=Path('data');out.mkdir(exist_ok=True)
+          archive=Path('/tmp/native161-assets/TwoCapitals-Android-arm64.6.zip')
+          print('RELEASE_ASSET_BYTES',archive.stat().st_size,flush=True)
+          found={}
+          def scan(z,depth=0):
+              if depth>4:return
+              names=z.namelist()
+              print('ARCHIVE_LEVEL',depth,'entries',len(names),'manifest',any(n.endswith('AndroidManifest.xml') for n in names),flush=True)
+              for name in names:
+                  entry=Path(name).name
+                  if entry in wanted and entry not in found:
+                      info=z.getinfo(name)
+                      if info.file_size!=wanted[entry]:
+                          print('WRONG_SIZE',name,info.file_size,'expected',wanted[entry],flush=True)
+                          continue
+                      dest=out/entry
+                      with z.open(name) as src,dest.open('wb') as dst:shutil.copyfileobj(src,dst)
+                      found[entry]=name
+                      print('FOUND',entry,info.file_size,'in',name,flush=True)
+              if len(found)==len(wanted):return
+              for name in names:
+                  info=z.getinfo(name)
+                  if not name.lower().endswith(('.apk','.zip')) or info.file_size>450000000:continue
                   try:
-                      with ZipFile(apk) as z:
-                          for name in list(missing):
-                              member='assets/data/'+name
-                              if member in z.namelist():
-                                  info=z.getinfo(member)
-                                  assert info.file_size==wanted[name],f'{name}: APK asset size mismatch'
-                                  with z.open(member) as src, (data/name).open('wb') as dst:
-                                      import shutil
-                                      shutil.copyfileobj(src,dst)
-                                  missing.remove(name)
-                  except BadZipFile:
-                      continue
-          for name, expected in wanted.items():
-              p=data/name
-              assert p.is_file() and p.stat().st_size==expected, f'FULL_ASSET_MISSING_OR_BAD_SIZE: {name}'
-              print('FULL_ASSET_OK',name,p.stat().st_size)
+                      with z.open(name) as src:
+                          nested=BytesIO(src.read())
+                      with ZipFile(nested) as child:scan(child,depth+1)
+                  except (BadZipFile,OSError) as e:print('SKIP_NESTED',name,str(e),flush=True)
+                  if len(found)==len(wanted):return
+          with ZipFile(archive) as z:scan(z)
+          for name,expected in wanted.items():
+              p=out/name
+              if not p.exists() or p.stat().st_size!=expected:
+                  raise SystemExit('FULL_ASSET_MISSING_OR_BAD_SIZE: '+name)
+              print('FULL_ASSET_OK',name,p.stat().st_size,'SHA256',hashlib.sha256(p.read_bytes()).hexdigest(),flush=True)
+          print('ALL_REAL_ASSETS_PRESENT',flush=True)
           PY
       - name: Verify full game assets
         run: |
