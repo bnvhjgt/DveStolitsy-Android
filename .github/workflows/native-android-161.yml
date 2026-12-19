@@ -1,4 +1,4 @@
-name: Native Two Capitals 1.6.1 bugfix audit
+name: Native Two Capitals international FX prototype
 on:
   push:
     paths:
@@ -36,6 +36,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 patches/megafix_161.py
+          python3 patches/international_fx_v170.py
       - name: Install SDK and NDK
         run: |
           set -euo pipefail
@@ -123,7 +124,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: TwoCapitals-1.6.1-native-bugfix-audit
+          name: TwoCapitals-international-FX-prototype
           path: |
             release/*.apk
             build-baseline.log
