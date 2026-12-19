@@ -1,9 +1,5 @@
 name: Native Two Capitals 1.6.1 full baseline
 on:
-  push:
-    paths:
-      - '.github/workflows/native-android-161.yml'
-      - 'TwoCapitals-1.6.1-Source.zip'
   workflow_dispatch:
 jobs:
   baseline:
@@ -45,6 +41,56 @@ jobs:
           tar -xzf /tmp/SDL2.tar.gz
           curl -fL --retry 5 -o android/vosk-android-0.3.75.aar https://repo.maven.apache.org/maven2/com/alphacephei/vosk-android/0.3.75/vosk-android-0.3.75.aar
           echo 'ab2f8b91ac8051561aa325546b35fed9a68b36b8121bac5c6fb927525c4adfad  android/vosk-android-0.3.75.aar' | sha256sum -c -
+      - name: Restore full game data from GitHub Release
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/native161-assets data
+          tag=""
+          for candidate in native-161-apk native-161-data; do
+            if gh release view "$candidate" >/dev/null 2>&1; then
+              tag="$candidate"
+              break
+            fi
+          done
+          if test -z "$tag"; then
+            echo 'ERROR: Publish Release native-161-apk or native-161-data with APK or the three data files.'
+            exit 1
+          fi
+          gh release download "$tag" --dir /tmp/native161-assets
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile, BadZipFile
+          root=Path('/tmp/native161-assets')
+          data=Path('data')
+          wanted={'world.dwm':111483199,'voices.dvb':149022753,'ru-0.22.zip':46236750}
+          for name, expected in wanted.items():
+              direct=root/name
+              if direct.is_file():
+                  assert direct.stat().st_size==expected, f'{name}: wrong size'
+                  (data/name).write_bytes(direct.read_bytes())
+          missing=[name for name in wanted if not (data/name).is_file()]
+          if missing:
+              for apk in root.iterdir():
+                  if apk.suffix.lower() not in ('.apk','.zip'):
+                      continue
+                  try:
+                      with ZipFile(apk) as z:
+                          for name in list(missing):
+                              member='assets/data/'+name
+                              if member in z.namelist():
+                                  info=z.getinfo(member)
+                                  assert info.file_size==wanted[name],f'{name}: APK asset size mismatch'
+                                  with z.open(member) as src, (data/name).open('wb') as dst:
+                                      import shutil
+                                      shutil.copyfileobj(src,dst)
+                                  missing.remove(name)
+                  except BadZipFile:
+                      continue
+          for name, expected in wanted.items():
+              p=data/name
+              assert p.is_file() and p.stat().st_size==expected, f'FULL_ASSET_MISSING_OR_BAD_SIZE: {name}'
+              print('FULL_ASSET_OK',name,p.stat().st_size)
+          PY
       - name: Verify full game assets
         run: |
           set -euo pipefail
