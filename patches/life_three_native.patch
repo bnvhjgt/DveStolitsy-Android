@@ -1,6 +1,6 @@
 --- a/src/life.hpp
 +++ b/src/life.hpp
-@@ -5,6 +5,32 @@
+@@ -5,4 +5,28 @@
  enum SectionLife {Today,CityTab,Jobs,Talk,Money,RegionTab,Closet,Papers,PersonalPC,Climate,Study,ShopView,WorkTask,Market};
  enum SkyMode{Fair,Clouds,Drizzle,Snow,Mist,Changing};
  enum PapersList{IDCard=1,Registration=2,Account=4,Telephone=8,Employment=16,Driver=32,Medical=64,Tax=128};
@@ -29,7 +29,7 @@
 +    void attend(int price,double& joy){++visits;lastTicket=price;joy+=12.;}
 +};
  struct Life{
-@@ -13,6 +39,9 @@
+@@ -13,3 +39,6 @@
      int boat=0;double riverD=0;
      int owned=1;
 +    HousingSystem housing;
@@ -38,7 +38,7 @@
      int newsId=0,channel=0,routeTarget=-1,delivered=0,remote=-1;
 --- a/src/life.cpp
 +++ b/src/life.cpp
-@@ -43,8 +43,10 @@
+@@ -43,5 +43,7 @@
  void Life::change(double hours,double& h,double effort,bool resting){
      if(hours<=0)return;
 -    int before=age();int outside=sky(h);
@@ -47,7 +47,7 @@
 +    service.tick(days-previousDay);
 +    housing.tick(days,pocket);
      if(active){
-@@ -62,6 +64,9 @@
+@@ -62,4 +64,7 @@
  void Life::message(const string& s,double t){alert=s;alertTime=t+4.5;}
  void Life::encode(ostream& out)const{
      out<<"EXTRA "<<owned<<" "<<boat<<" "<<riverD<<"\n";
@@ -55,7 +55,7 @@
 +       <<" "<<service.serving<<" "<<service.daysServed<<" "<<service.rank
 +       <<" "<<concerts.visits<<" "<<concerts.lastTicket<<"\n";
      out<<"LIFE 1 "<<active<<" "<<imperial<<" "<<days<<" "<<weather<<" "<<selectedJob<<" "<<job<<" "<<lessons
-@@ -74,6 +79,15 @@
+@@ -74,4 +79,13 @@
          istringstream aux(data.substr(p+7));
          if(!(aux>>owned>>boat>>riverD) || boat<0 || boat>5 || !(riverD>=0 && riverD<1e12))return false;
      }
@@ -71,7 +71,7 @@
      auto off=data.find("\nLIFE ");
 --- a/src/daily.cpp
 +++ b/src/daily.cpp
-@@ -109,6 +109,26 @@
+@@ -109,5 +109,24 @@
          case 10:
              if(!(l.docs&Account)){l.message("В «Документах» можно открыть игровой счёт.",real);return;}
              if(!pay(500))return;
@@ -96,7 +96,7 @@
 +            lifeChange(2.);l.message("Концерт посещён. Настроение улучшилось",real);
 +            SDL_Log("DV170_CONCERT visits=%d joy=%.1f",l.concerts.visits,l.joy);break;
          case 11:
-@@ -196,7 +216,13 @@
+@@ -196,5 +216,10 @@
          button(row(1,4,337),"Учиться",AlbumIcon,goTab(Study),PlainButton,15.);
          button(row(2,4,337),"Задания",TargetIcon,[this]{launchQuests();},InkButton,14.9);
          button(row(3,4,337),"В город",ArrowIcon,[this]{open(PlayPage);saveState();},GoldButton,16.);
