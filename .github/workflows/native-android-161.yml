@@ -1,5 +1,9 @@
 name: Native Two Capitals 1.6.1 baseline
 on:
+  push:
+    paths:
+      - '.github/workflows/native-android-161.yml'
+      - 'TwoCapitals-1.6.1-Source.zip'
   workflow_dispatch:
 jobs:
   baseline:
