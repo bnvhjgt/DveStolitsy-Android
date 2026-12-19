@@ -1,0 +1,110 @@
+--- a/src/life.hpp
++++ b/src/life.hpp
+@@ -5,6 +5,32 @@
+ enum SectionLife {Today,CityTab,Jobs,Talk,Money,RegionTab,Closet,Papers,PersonalPC,Climate,Study,ShopView,WorkTask,Market};
+ enum SkyMode{Fair,Clouds,Drizzle,Snow,Mist,Changing};
+ enum PapersList{IDCard=1,Registration=2,Account=4,Telephone=8,Employment=16,Driver=32,Medical=64,Tax=128};
++struct HousingSystem {
++    int kind=0,nextRentDay=0;
++    int rent()const{return kind==1?5000:kind==2?15000:0;}
++    void tick(int day,int& pocket){
++        while(kind && nextRentDay>0 && day>=nextRentDay){
++            if(pocket<rent()){kind=0;nextRentDay=0;return;}
++            pocket-=rent();nextRentDay+=30;
++        }
++    }
++};
++struct CivilServiceSystem {
++    bool serving=false;
++    int daysServed=0,rank=0;
++    void tick(int elapsedDays){
++        if(!serving || elapsedDays<=0)return;
++        daysServed+=elapsedDays;
++        rank=daysServed>=90?2:daysServed>=30?1:0;
++        if(daysServed>=365)serving=false;
++    }
++};
++struct ConcertSystem {
++    int visits=0,lastTicket=0;
++    void attend(int price,double& joy){++visits;lastTicket=price;joy+=12.;}
++};
+ struct Life{
+@@ -13,6 +39,9 @@
+     int boat=0;double riverD=0;
+     int owned=1;
++    HousingSystem housing;
++    CivilServiceSystem service;
++    ConcertSystem concerts;
+     int newsId=0,channel=0,routeTarget=-1,delivered=0,remote=-1;
+--- a/src/life.cpp
++++ b/src/life.cpp
+@@ -43,8 +43,10 @@
+ void Life::change(double hours,double& h,double effort,bool resting){
+     if(hours<=0)return;
+-    int before=age();int outside=sky(h);
++    int before=age(),previousDay=days;int outside=sky(h);
+     h+=hours;days+=int(h/24.);h=fmod(h,24.);
++    service.tick(days-previousDay);
++    housing.tick(days,pocket);
+     if(active){
+@@ -62,6 +64,9 @@
+ void Life::message(const string& s,double t){alert=s;alertTime=t+4.5;}
+ void Life::encode(ostream& out)const{
+     out<<"EXTRA "<<owned<<" "<<boat<<" "<<riverD<<"\n";
++    out<<"LIFE3 1 "<<housing.kind<<" "<<housing.nextRentDay
++       <<" "<<service.serving<<" "<<service.daysServed<<" "<<service.rank
++       <<" "<<concerts.visits<<" "<<concerts.lastTicket<<"\n";
+     out<<"LIFE 1 "<<active<<" "<<imperial<<" "<<days<<" "<<weather<<" "<<selectedJob<<" "<<job<<" "<<lessons
+@@ -74,6 +79,15 @@
+         istringstream aux(data.substr(p+7));
+         if(!(aux>>owned>>boat>>riverD) || boat<0 || boat>5 || !(riverD>=0 && riverD<1e12))return false;
+     }
++    if(auto at=data.find("\nLIFE3 ");at!=string::npos){
++        istringstream extra(data.substr(at+7));int version=0;
++        if(!(extra>>version>>housing.kind>>housing.nextRentDay
++            >>service.serving>>service.daysServed>>service.rank
++            >>concerts.visits>>concerts.lastTicket) || version!=1)return false;
++        if(housing.kind<0 || housing.kind>2 || housing.nextRentDay<0 || housing.nextRentDay>365*100
++            || service.daysServed<0 || service.daysServed>365*100 || service.rank<0 || service.rank>2
++            || concerts.visits<0 || concerts.visits>100000 || concerts.lastTicket<0 || concerts.lastTicket>1000000)return false;
++    }
+     auto off=data.find("\nLIFE ");
+--- a/src/daily.cpp
++++ b/src/daily.cpp
+@@ -109,6 +109,26 @@
+         case 10:
+             if(!(l.docs&Account)){l.message("В «Документах» можно открыть игровой счёт.",real);return;}
+             if(!pay(500))return;
+             l.vault+=500;l.message("На счёт зачислено "+l.rub(500),real);break;
++        case 20:
++        case 21: {
++            const int kind=code==20?1:2,cost=kind==1?5000:15000;
++            if(!pay(cost))return;
++            l.housing.kind=kind;l.housing.nextRentDay=l.days+30;
++            l.message(kind==1?"Общежитие арендовано на 30 дней":"Квартира арендована на 30 дней",real);
++            SDL_Log("DV170_HOUSING rented=%d next=%d",kind,l.housing.nextRentDay);
++            break;
++        }
++        case 22:
++            if(l.service.serving){l.message("Гражданская служба уже идёт",real);return;}
++            l.service.serving=true;l.service.daysServed=0;l.service.rank=0;
++            l.message("Гражданская служба началась. Звание: стажёр",real);
++            SDL_Log("DV170_SERVICE started day=%d",l.days);break;
++        case 23:
++            if(!pay(1200))return;
++            l.concerts.attend(1200,l.joy);
++            lifeChange(2.);l.message("Концерт посещён. Настроение улучшилось",real);
++            SDL_Log("DV170_CONCERT visits=%d joy=%.1f",l.concerts.visits,l.joy);break;
+         case 11:
+@@ -196,7 +216,13 @@
+         button(row(1,4,337),"Учиться",AlbumIcon,goTab(Study),PlainButton,15.);
+         button(row(2,4,337),"Задания",TargetIcon,[this]{launchQuests();},InkButton,14.9);
+         button(row(3,4,337),"В город",ArrowIcon,[this]{open(PlayPage);saveState();},GoldButton,16.);
+-        footer="Кнопка с крестиком вернёт в игру. Действия персонажа включают режим жизни.";
++        button(row(0,4,390,31),"Общежитие",HomeIcon,act(20),PlainButton,12.5);
++        button(row(1,4,390,31),"Квартира",HomeIcon,act(21),PlainButton,12.5);
++        button(row(2,4,390,31),"Гражданская служба",AlbumIcon,act(22),PlainButton,11.2);
++        button(row(3,4,390,31),"Концерт",AudioIcon,act(23),GoldButton,12.5);
++        footer="Жильё: "+string(l.housing.kind==1?"общежитие":l.housing.kind==2?"квартира":"нет")+
++            "  •  Служба: "+to_string(l.service.daysServed)+" дн.  •  Концерты: "+to_string(l.concerts.visits);
+     }else if(l.tab==Market){
