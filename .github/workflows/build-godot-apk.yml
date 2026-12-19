@@ -58,6 +58,10 @@ jobs:
           ls -la "$ANDROID_SDK_ROOT/build-tools" "$ANDROID_SDK_ROOT/platforms" "$ANDROID_SDK_ROOT/ndk" || true
           echo 'Signing key:'
           ls -l "$HOME/.android/debug.keystore"
+          echo 'Godot template directory:'
+          ls -lah "$HOME/.local/share/godot/export_templates/4.2.2.stable" | head -20
+          echo 'Godot settings:'
+          cat "$HOME/.config/godot/editor_settings-4.tres"
           echo 'Preset:'
           grep -E '^(name|platform|keystore/debug|keystore/debug_user|keystore/debug_password|package/unique_name)=' export_presets.cfg
       - name: Export debug APK
