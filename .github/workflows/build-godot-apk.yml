@@ -71,7 +71,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p /tmp/godot-minimal
-          printf 'config_version=5\n[application]\nconfig/name="Minimal"\nrun/main_scene="res://main.tscn"\n' > /tmp/godot-minimal/project.godot
+          printf 'config_version=5\n[application]\nconfig/name="Minimal"\nrun/main_scene="res://main.tscn"\n[rendering]\ntextures/vram_compression/import_etc2_astc=true\n' > /tmp/godot-minimal/project.godot
           printf '[gd_scene format=3]\n[node name="Main" type="Node3D"]\n' > /tmp/godot-minimal/main.tscn
           cp godot/export_presets.cfg /tmp/godot-minimal/export_presets.cfg
           mkdir -p /tmp/godot-minimal/build
