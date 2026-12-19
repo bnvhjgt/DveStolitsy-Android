@@ -1,4 +1,4 @@
-name: Native Two Capitals Russia cities catalog iteration
+name: Native Two Capitals paid Russia city travel
 on:
   push:
     paths:
@@ -51,6 +51,21 @@ jobs:
           python3 patches/cabin_visual_classes.py
           cp patches/russia_cities.hpp src/russia_cities.hpp
           python3 patches/russia_cities_ui.py
+          python3 patches/russia_city_paid_travel.py
+      - name: Verify city travel is paid and persisted
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          d=Path('src/daily.cpp').read_text()
+          l=Path('src/life.cpp').read_text()
+          h=Path('src/life.hpp').read_text()
+          for marker in ('Купить и прибыть','life.pocket-=cost','life.virtualCity=to',
+                         'DV170_CITY_TRAVEL','saveState()'):
+              assert marker in d,marker
+          assert 'CITYV1' in l and 'virtualCity' in h
+          print('CITY_TRAVEL_PAYMENT_SAVE_UI_CONNECTED')
+          PY
       - name: Verify city list is connected to real title menu
         run: |
           set -euo pipefail
@@ -223,7 +238,7 @@ jobs:
           from pathlib import Path
           manifest=Path('android/AndroidManifest.xml')
           text=manifest.read_text()
-          code=17000026
+          code=17000027
           text,n1=re.subn(r'android:versionCode="\d+"',f'android:versionCode="{code}"',text,count=1)
           text,n2=re.subn(r'android:versionName="[^"]+"','android:versionName="1.7.0-preview"',text,count=1)
           assert n1==1 and n2==1
@@ -297,13 +312,13 @@ jobs:
       - name: Name final housing preview APK
         run: |
           set -euo pipefail
-          cp release/TwoCapitals-Android-arm64.apk release/TwoCapitals-1.7.0-preview-cities.apk
+          cp release/TwoCapitals-Android-arm64.apk release/TwoCapitals-1.7.0-preview-city-travel.apk
           sha256sum release/TwoCapitals-1.7.0-preview-cities.apk
           stat -c 'HOUSING_APK_BYTES=%s' release/TwoCapitals-1.7.0-preview-cities.apk
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: TwoCapitals-1.7.0-preview-cities
+          name: TwoCapitals-1.7.0-preview-city-travel
           path: |
             release/TwoCapitals-1.7.0-preview-cities.apk
             build-baseline.log
