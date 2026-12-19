@@ -1,4 +1,4 @@
-name: Native Two Capitals taxi tiers 3D
+name: Native Two Capitals 1.6.1 patched (experimental)
 on:
   push:
     paths:
