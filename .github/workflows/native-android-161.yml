@@ -67,6 +67,13 @@ jobs:
               names=z.namelist()
               print('ARCHIVE_LEVEL',depth,'entries',len(names),'manifest',any(n.endswith('AndroidManifest.xml') for n in names),flush=True)
               for name in names:
+                  if name.startswith('assets/data/') and not name.endswith('/'):
+                      rel=Path(name).relative_to('assets/data')
+                      if '..' not in rel.parts:
+                          target=out/rel
+                          target.parent.mkdir(parents=True,exist_ok=True)
+                          if not target.exists():
+                              with z.open(name) as src,target.open('wb') as dst:shutil.copyfileobj(src,dst)
                   entry=Path(name).name
                   if entry in wanted and entry not in found:
                       info=z.getinfo(name)
