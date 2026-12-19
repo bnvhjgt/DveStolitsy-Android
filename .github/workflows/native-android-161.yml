@@ -1,4 +1,4 @@
-name: Native Two Capitals 1.6.1 full baseline
+name: Native Two Capitals 1.6.1 bugfix audit
 on:
   push:
     paths:
@@ -32,6 +32,10 @@ jobs:
           cp -a "$ROOT"/. .
           test -s android/build.py
           echo 'Source archive unpacked'
+      - name: Apply verified native bugfix patch
+        run: |
+          set -euo pipefail
+          python3 patches/megafix_161.py
       - name: Install SDK and NDK
         run: |
           set -euo pipefail
@@ -119,7 +123,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: TwoCapitals-1.6.1-native-full-baseline
+          name: TwoCapitals-1.6.1-native-bugfix-audit
           path: |
             release/*.apk
             build-baseline.log
