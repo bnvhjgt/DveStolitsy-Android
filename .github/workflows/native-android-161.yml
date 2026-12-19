@@ -18,14 +18,17 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - name: Download native source archive from release
+      - name: Extract uploaded native 1.6.1 source archive
         run: |
-          gh release download native-161-source -p 'TwoCapitals_161_CI_Baseline.zip' -D /tmp
-          unzip -q /tmp/TwoCapitals_161_CI_Baseline.zip -d .
+          set -euo pipefail
+          test -s TwoCapitals-1.6.1-Source.zip
+          unzip -q TwoCapitals-1.6.1-Source.zip -d /tmp/tc161-src
+          find /tmp/tc161-src -name build.py -path '*/android/*' -print
+          ROOT=$(dirname "$(dirname "$(find /tmp/tc161-src -name build.py -path '*/android/*' -print -quit)")")
+          test -n "$ROOT"
+          cp -a "$ROOT"/. .
           test -s android/build.py
-          test -s data/world.dwm
-          test -s data/voices.dvb
-          test -s data/ru-0.22.zip
+          echo 'Source archive unpacked'
       - name: Install SDK and NDK
         run: |
           set -euo pipefail
