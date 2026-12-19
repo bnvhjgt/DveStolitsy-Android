@@ -298,13 +298,13 @@ jobs:
         run: |
           set -euo pipefail
           cp release/TwoCapitals-Android-arm64.apk release/TwoCapitals-1.7.0-preview-cities.apk
-          sha256sum release/TwoCapitals-1.7.0-preview-cabins.apk
-          stat -c 'HOUSING_APK_BYTES=%s' release/TwoCapitals-1.7.0-preview-cabins.apk
+          sha256sum release/TwoCapitals-1.7.0-preview-cities.apk
+          stat -c 'HOUSING_APK_BYTES=%s' release/TwoCapitals-1.7.0-preview-cities.apk
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: TwoCapitals-1.7.0-preview-cities
           path: |
-            release/TwoCapitals-1.7.0-preview-cabins.apk
+            release/TwoCapitals-1.7.0-preview-cities.apk
             build-baseline.log
           if-no-files-found: warn
