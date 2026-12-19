@@ -1,4 +1,4 @@
-name: Native Two Capitals intercity validation
+name: Native Two Capitals intercity ticket UI
 on:
   push:
     paths:
@@ -40,6 +40,8 @@ jobs:
           cp patches/airlines_catalog.hpp src/airlines_catalog.hpp
           python3 patches/airlines_native_patch.py
           python3 patches/airline_classes_native.py
+          cp patches/intercity_catalog.hpp src/intercity_catalog.hpp
+          python3 patches/intercity_ticket_ui.py
       - name: Validate native intercity routing and fare rules
         run: |
           set -euo pipefail
@@ -132,7 +134,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: TwoCapitals-intercity-validation
+          name: TwoCapitals-intercity-ticket-ui
           path: |
             release/*.apk
             build-baseline.log
