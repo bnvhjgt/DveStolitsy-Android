@@ -11,7 +11,7 @@
 
 ## APK и исходники
 
-[Нативная сборка в GitHub Actions](https://github.com/bnvhjgt/DveStolitsy-Android/actions/workflows/native-android-161.yml) создаёт артефакт `TwoCapitals-1.7.0-preview-passport` для Android ARM64. Перед установкой поверх предыдущей версии проверьте [подпись APK](docs/APK_UPDATES.md). Удаление приложения может стереть сохранения.
+[Нативная сборка в GitHub Actions](https://github.com/bnvhjgt/DveStolitsy-Android/actions/workflows/native-android-161.yml) создаёт артефакт `TwoCapitals-1.7.0-preview-passport` для Android ARM64. С временным ключом сборка устанавливается отдельно под именем «Две столицы · Паспорт». Основная игра остаётся на устройстве. У двух приложений разные сохранения. Перед установкой проверьте [режим подписи](docs/APK_UPDATES.md).
 
 Сборка распаковывает `TwoCapitals-1.6.1-Source.zip` и по порядку применяет [патчи](patches) из [сценария сборки](.github/workflows/native-android-161.yml).
 

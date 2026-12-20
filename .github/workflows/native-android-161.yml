@@ -106,7 +106,7 @@ jobs:
           l=Path('src/life.cpp').read_text()
           for marker in ('housingButton?"Жильё"', 'openLife(i==10?HousingTab:i)',
                          'l.tab==HousingTab', 'Арендовать', 'case 24:', 'case 25:',
-                         'l.housing.nextRentDay=l.days+30', 'DV170_HOUSING rented'):
+                         'l.housing.book(kind,l.days,l.pocket)', 'DV170_HOUSING rented'):
               assert marker in d,marker
           assert 'HousingTab' in h and 'kind==4?15000' in h
           assert 'housing.kind>4' in l and 'LIFE3' in l
@@ -145,7 +145,7 @@ jobs:
           tar -xzf /tmp/SDL2.tar.gz
           curl -fL --retry 5 -o android/vosk-android-0.3.75.aar https://repo.maven.apache.org/maven2/com/alphacephei/vosk-android/0.3.75/vosk-android-0.3.75.aar
           echo 'ab2f8b91ac8051561aa325546b35fed9a68b36b8121bac5c6fb927525c4adfad  android/vosk-android-0.3.75.aar' | sha256sum -c -
-      - name: Test game routes, fares, passport and legacy saves
+      - name: Test routes, fares, passport, rent and legacy saves
         run: |
           set -euo pipefail
           g++ -std=c++17 -Wall -Wextra -DDV_PHONE -Isrc -I"$SDL_ANDROID_HOME/include" \
@@ -227,7 +227,8 @@ jobs:
             echo DV_SIGN_DIR=/tmp/twocapitals-signing >> "$GITHUB_ENV"
             echo "APK_SIGNING_MODE=persistent (updates supported when installed certificate matches)"
           elif [[ -z "$DV_SIGN_P12_BASE64" && -z "$DV_SIGN_PASSWORD" ]]; then
-            echo "::warning::APK_SIGNING_MODE=temporary. Fresh install ONLY. Previous app must be uninstalled; app data may be lost."
+            python3 patches/configure_preview.py
+            echo "::notice::APK_SIGNING_MODE=temporary. Separate passport app with independent saves."
             echo "APK_SIGNING_MODE=temporary" >> "$GITHUB_ENV"
           else
             echo "::error::Partial signing configuration: both secrets must be set together"
@@ -239,7 +240,7 @@ jobs:
           from pathlib import Path
           manifest=Path('android/AndroidManifest.xml')
           text=manifest.read_text()
-          code=17000029
+          code=17000030
           text,n1=re.subn(r'android:versionCode="\d+"',f'android:versionCode="{code}"',text,count=1)
           text,n2=re.subn(r'android:versionName="[^"]+"','android:versionName="1.7.0-preview"',text,count=1)
           assert n1==1 and n2==1
@@ -252,6 +253,11 @@ jobs:
           python3 -B android/build.py --abi arm64-v8a --jobs 4 2>&1 | tee build-baseline.log
           test -s release/TwoCapitals-Android-arm64.apk
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify release/TwoCapitals-Android-arm64.apk
+          if [[ "${APK_SIGNING_MODE:-persistent}" == temporary ]]; then
+            badging=build/android/package-arm64-v8a/manifest.txt
+            grep -F "package: name='ru.dvestolitsy.travel.passport'" "$badging"
+            grep -F "application-label:'Две столицы · Паспорт'" "$badging"
+          fi
           sha256sum release/TwoCapitals-Android-arm64.apk
           stat -c 'APK_BYTES=%s' release/TwoCapitals-Android-arm64.apk
       - name: Verify three new gameplay systems inside APK

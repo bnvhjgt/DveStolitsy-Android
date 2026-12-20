@@ -88,6 +88,20 @@ int main() {
     assert(upgraded.find("\nEXTRA 13 2 79.5\n") != std::string::npos);
     assert(save(load(upgraded)) == upgraded);
 
+    // Early renewals extend the paid period, including across a save and reload.
+    player.pocket = 2*9000;
+    assert(player.housing.book(2, 8, player.pocket));
+    player = load(save(player));
+    assert(player.housing.nextRentDay == 60 && player.pocket == 9000);
+    player.housing.tick(30, player.pocket);
+    assert(player.pocket == 9000 && player.housing.kind == 2);
+    player.housing.tick(60, player.pocket);
+    assert(player.pocket == 0 && player.housing.nextRentDay == 90);
+    assert(!player.housing.book(1, 65, player.pocket) && player.housing.nextRentDay == 90);
+    player.pocket = 15000;
+    assert(player.housing.book(4, 65, player.pocket));
+    assert(player.pocket == 0 && player.housing.nextRentDay == 95);
+
     // A stale or truncated walk must not invalidate the rest of a legacy save.
     for (auto walk : {"4 5", "1 5000", "25 -1", "25", "999999 0"}) {
         player = load(std::string("TEST\nCITYV1 4\nWALKV1 ") + walk + "\nEXTRA 3 0 0\n");

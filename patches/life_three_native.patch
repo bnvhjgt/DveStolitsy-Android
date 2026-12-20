@@ -117,15 +117,40 @@
 +            l.concerts.attend(1200,l.joy);
 +            lifeChange(2.);l.message("Концерт посещён. Настроение улучшилось",real);
 +            SDL_Log("DV170_CONCERT visits=%d joy=%.1f",l.concerts.visits,l.joy);break;
-@@ -196,5 +216,10 @@
-         button(row(1,4,337),"Учиться",AlbumIcon,goTab(Study),PlainButton,15.);
-         button(row(2,4,337),"Задания",TargetIcon,[this]{launchQuests();},InkButton,14.9);
-         button(row(3,4,337),"В город",ArrowIcon,[this]{open(PlayPage);saveState();},GoldButton,16.);
+@@ -185,17 +185,23 @@
+             if(stats[i]>1)c.round({dx,y+182,d*stats[i]/100.,6},3,stats[i]<22 && i!=5?ember:teal);
+         }
+-        button(row(0,4,212),"Обед • 950",NoIcon,act(0),ChosenButton,15);
+-        button(row(1,4,212),"Вода • 67",NoIcon,act(1),ChosenButton,15);
+-        button(row(2,4,212),"Туалет • 50",NoIcon,act(3),ChosenButton,15);
+-        button(row(3,4,212),"Сон • 8 ч",MoonIcon,act(2),ChosenButton,15);
+-        button(row(0,4,271),"Тренировка",WalkIcon,act(4),PlainButton,14.6);
+-        button(row(1,4,271),"Лечебница",PlusIcon,act(5),PlainButton,14.6);
+-        button(row(2,4,271),"Телевизор",PlayIcon,[this]{showTelevision();},InkButton,14.6);
+-        button(row(3,4,271),"Отдых • 2 ч",ClockIcon,act(8),PlainButton,14.6);
+-        button(row(0,4,337),"Магазин",StarIcon,goTab(Market),PlainButton,15.);
+-        button(row(1,4,337),"Учиться",AlbumIcon,goTab(Study),PlainButton,15.);
+-        button(row(2,4,337),"Задания",TargetIcon,[this]{launchQuests();},InkButton,14.9);
+-        button(row(3,4,337),"В город",ArrowIcon,[this]{open(PlayPage);saveState();},GoldButton,16.);
 -        footer="Кнопка с крестиком вернёт в игру. Действия персонажа включают режим жизни.";
-+        button(row(0,4,390,31),"Общежитие",HomeIcon,act(20),PlainButton,12.5);
-+        button(row(1,4,390,31),"Квартира",HomeIcon,act(21),PlainButton,12.5);
-+        button(row(2,4,390,31),"Гражданская служба",AlbumIcon,act(22),PlainButton,11.2);
-+        button(row(3,4,390,31),"Концерт",AudioIcon,act(23),GoldButton,12.5);
-+        footer="Жильё: "+string(l.housing.kind==1?"общежитие":l.housing.kind==2?"квартира":"нет")+
-+            "  •  Служба: "+to_string(l.service.daysServed)+" дн.  •  Концерты: "+to_string(l.concerts.visits);
++        button(row(0,4,201,44),"Обед • 950",NoIcon,act(0),ChosenButton,15);
++        button(row(1,4,201,44),"Вода • 67",NoIcon,act(1),ChosenButton,15);
++        button(row(2,4,201,44),"Туалет • 50",NoIcon,act(3),ChosenButton,15);
++        button(row(3,4,201,44),"Сон • 8 ч",MoonIcon,act(2),ChosenButton,15);
++        button(row(0,4,252,44),"Тренировка",WalkIcon,act(4),PlainButton,14.6);
++        button(row(1,4,252,44),"Лечебница",PlusIcon,act(5),PlainButton,14.6);
++        button(row(2,4,252,44),"Телевизор",PlayIcon,[this]{showTelevision();},InkButton,14.6);
++        button(row(3,4,252,44),"Отдых • 2 ч",ClockIcon,act(8),PlainButton,14.6);
++        button(row(0,4,303,44),"Магазин",StarIcon,goTab(Market),PlainButton,15.);
++        button(row(1,4,303,44),"Учиться",AlbumIcon,goTab(Study),PlainButton,15.);
++        button(row(2,4,303,44),"Задания",TargetIcon,[this]{launchQuests();},InkButton,14.9);
++        button(row(3,4,303,44),"В город",ArrowIcon,[this]{open(PlayPage);saveState();},GoldButton,16.);
++        button(row(0,4,354,44),"Общежитие • 5 000",NoIcon,act(20),PlainButton,13.);
++        button(row(1,4,354,44),"Квартира • 15 000",NoIcon,act(21),PlainButton,13.);
++        button(row(2,4,354,44),"Служба",AlbumIcon,act(22),PlainButton,14.);
++        button(row(3,4,354,44),"Концерт • 1 200",NoIcon,act(23),GoldButton,14.);
++        static const char* homes[]={"нет","общежитие","хрущёвка","комната","квартира"};
++        footer="Жильё • "+string(homes[l.housing.kind])+"     Служба • "+to_string(l.service.daysServed)+
++            " дн.     Концерты • "+to_string(l.concerts.visits);
      }else if(l.tab==Market){
+         txt("Продукты и транспорт • игровые цены",18,18.);
