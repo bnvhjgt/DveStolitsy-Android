@@ -1,8 +1,10 @@
-name: Native Two Capitals walking progress iteration
+name: Native Two Capitals • Travel passport
 on:
   push:
     paths:
       - '.github/workflows/native-android-161.yml'
+      - 'patches/**'
+      - 'TwoCapitals-1.6.1-Source.zip'
   workflow_dispatch:
 jobs:
   baseline:
@@ -49,37 +51,7 @@ jobs:
           python3 patches/housing_ui_iteration.py
           python3 patches/life_three_ui_only.py
           python3 patches/cabin_visual_classes.py
-          cp patches/russia_cities.hpp src/russia_cities.hpp
           python3 patches/russia_cities_ui.py
-          python3 patches/russia_city_paid_travel.py
-          python3 patches/russia_walking_progress.py
-      - name: Verify virtual walking progress and save
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          from pathlib import Path
-          d=Path('src/daily.cpp').read_text()
-          l=Path('src/life.cpp').read_text()
-          for token in ('Начать пеший путь','Пешком +5 км','walkProgressKm+=5.',
-                        'life.virtualCity=selectedCity','saveState()'):
-              assert token in d,token
-          assert 'WALKV1' in l
-          print('WALKING_UI_PROGRESS_SAVE_CONNECTED')
-          PY
-      - name: Verify city travel is paid and persisted
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          from pathlib import Path
-          d=Path('src/daily.cpp').read_text()
-          l=Path('src/life.cpp').read_text()
-          h=Path('src/life.hpp').read_text()
-          for marker in ('Купить и прибыть','life.pocket-=cost','life.virtualCity=to',
-                         'DV170_CITY_TRAVEL','saveState()'):
-              assert marker in d,marker
-          assert 'CITYV1' in l and 'virtualCity' in h
-          print('CITY_TRAVEL_PAYMENT_SAVE_UI_CONNECTED')
-          PY
       - name: Verify city list is connected to real title menu
         run: |
           set -euo pipefail
@@ -89,7 +61,10 @@ jobs:
           d=Path('src/daily.cpp').read_text()
           h=Path('src/russia_cities.hpp').read_text()
           assert '"Города России"' in m and 'openLife(RussiaCitiesTab)' in m
-          assert 'l.tab==RussiaCitiesTab' in d and 'russiaDistanceKm' in d
+          assert 'l.tab==RussiaCitiesTab' in d and 'russiaScreen(x,y,span,footer)' in d
+          ui=Path('src/russia_screen.cpp').read_text()
+          assert 'route.buy(' in ui and 'journey.advance(' in ui and 'saveState()' in ui
+          assert 'focusRussiaCity(' in Path('src/life.cpp').read_text()
           assert h.count('{"')==68
           print('RUSSIA_CITIES_UI_CONNECTED 68')
           PY
@@ -170,6 +145,13 @@ jobs:
           tar -xzf /tmp/SDL2.tar.gz
           curl -fL --retry 5 -o android/vosk-android-0.3.75.aar https://repo.maven.apache.org/maven2/com/alphacephei/vosk-android/0.3.75/vosk-android-0.3.75.aar
           echo 'ab2f8b91ac8051561aa325546b35fed9a68b36b8121bac5c6fb927525c4adfad  android/vosk-android-0.3.75.aar' | sha256sum -c -
+      - name: Test game routes, fares, passport and legacy saves
+        run: |
+          set -euo pipefail
+          g++ -std=c++17 -Wall -Wextra -DDV_PHONE -Isrc -I"$SDL_ANDROID_HOME/include" \
+              -ffunction-sections -fdata-sections -Wl,--gc-sections \
+              patches/russia_journey_test.cpp src/life.cpp -o /tmp/russia_journey_test
+          /tmp/russia_journey_test
       - name: Restore actual assets from existing TwoCapitals-Android release
         run: |
           set -euo pipefail
@@ -257,14 +239,14 @@ jobs:
           from pathlib import Path
           manifest=Path('android/AndroidManifest.xml')
           text=manifest.read_text()
-          code=17000028
+          code=17000029
           text,n1=re.subn(r'android:versionCode="\d+"',f'android:versionCode="{code}"',text,count=1)
           text,n2=re.subn(r'android:versionName="[^"]+"','android:versionName="1.7.0-preview"',text,count=1)
           assert n1==1 and n2==1
           manifest.write_text(text)
           print('APK_VERSION_CODE',code)
           PY
-      - name: Build baseline APK
+      - name: Build native travel APK
         run: |
           set -o pipefail
           python3 -B android/build.py --abi arm64-v8a --jobs 4 2>&1 | tee build-baseline.log
@@ -292,10 +274,12 @@ jobs:
           python3 - <<'PY'
           from zipfile import ZipFile
           with ZipFile('release/TwoCapitals-Android-arm64.apk') as z:
-              b=z.read('lib/arm64-v8a/libmain.so')
-          for city in ('Города России','Казань','Екатеринбург','Владивосток','Якутск'):
-              assert city.encode() in b,city
-              print('APK_CITY_PRESENT',city)
+              for lib in ('libmain.so', 'liboryon.so'):
+                  b=z.read('lib/arm64-v8a/'+lib)
+                  for marker in ('Города России','Казань','Екатеринбург','Владивосток','Якутск',
+                                 'Поиск города','Купить и прибыть','До финиша','PASSV1','DV170_CITY_TRAVEL'):
+                      assert marker.encode() in b,(lib,marker)
+                  print('APK_PASSPORT_PRESENT',lib)
           PY
       - name: Verify all three menu labels and actions in packaged APK
         run: |
@@ -328,17 +312,17 @@ jobs:
           python3 patches/audit_apk_native.py
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs release/TwoCapitals-Android-arm64.apk | grep 'Signer #1 certificate SHA-256 digest'
           grep -n 'versionCode\|versionName' android/AndroidManifest.xml
-      - name: Name and checksum city-travel APK
+      - name: Name and checksum travel passport APK
         run: |
           set -euo pipefail
-          cp release/TwoCapitals-Android-arm64.apk release/TwoCapitals-1.7.0-preview-walking.apk
-          sha256sum release/TwoCapitals-1.7.0-preview-walking.apk
-          stat -c 'CITY_TRAVEL_APK_BYTES=%s' release/TwoCapitals-1.7.0-preview-walking.apk
+          cp release/TwoCapitals-Android-arm64.apk release/TwoCapitals-1.7.0-preview-passport.apk
+          sha256sum release/TwoCapitals-1.7.0-preview-passport.apk
+          stat -c 'CITY_TRAVEL_APK_BYTES=%s' release/TwoCapitals-1.7.0-preview-passport.apk
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: TwoCapitals-1.7.0-preview-walking
+          name: TwoCapitals-1.7.0-preview-passport
           path: |
-            release/TwoCapitals-1.7.0-preview-walking.apk
+            release/TwoCapitals-1.7.0-preview-passport.apk
             build-baseline.log
           if-no-files-found: warn

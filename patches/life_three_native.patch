@@ -38,7 +38,7 @@
      int newsId=0,channel=0,routeTarget=-1,delivered=0,remote=-1;
 --- a/src/life.cpp
 +++ b/src/life.cpp
-@@ -43,5 +43,7 @@
+@@ -44,6 +44,8 @@
  void Life::change(double hours,double& h,double effort,bool resting){
      if(hours<=0)return;
 -    int before=age();int outside=sky(h);
@@ -47,24 +47,52 @@
 +    service.tick(days-previousDay);
 +    housing.tick(days,pocket);
      if(active){
-@@ -63,1 +63,4 @@
-     out<<"EXTRA "<<owned<<" "<<boat<<" "<<riverD<<"\\n";
+         double a=resting?.48:1.;
+@@ -63,4 +65,7 @@
+ void Life::message(const string& s,double t){alert=s;alertTime=t+4.5;}
+ void Life::encode(ostream& out)const{
 +    out<<"LIFE3 1 "<<housing.kind<<" "<<housing.nextRentDay
 +       <<" "<<service.serving<<" "<<service.daysServed<<" "<<service.rank
-+       <<" "<<concerts.visits<<" "<<concerts.lastTicket<<"\\n";
-@@ -74,4 +79,13 @@
-         istringstream aux(data.substr(p+7));
-         if(!(aux>>owned>>boat>>riverD) || boat<0 || boat>5 || !(riverD>=0 && riverD<1e12))return false;
++       <<" "<<concerts.visits<<" "<<concerts.lastTicket<<"\n";
+     out<<"EXTRA "<<owned<<" "<<boat<<" "<<riverD<<"\n";
+     out<<"FX 1 "<<fx[0]<<" "<<fx[1]<<" "<<fx[2]<<"\n";
+@@ -75,7 +80,12 @@
+ }
+ bool Life::decode(const string& data,int districts,int stops){
+-    if(auto p=data.find("\nEXTRA ");p!=string::npos){
+-        istringstream aux(data.substr(p+7));
+-        if(!(aux>>owned>>boat>>riverD) || boat<0 || boat>5 || !(riverD>=0 && riverD<1e12))return false;
++    auto readVehicle=[this](istream& in){
++        return (in>>owned>>boat>>riverD) && boat>=0 && boat<=5 && riverD>=0 && riverD<1e12;
++    };
++    const auto vehicle=data.find("\nEXTRA ");
++    if(vehicle!=string::npos){
++        const auto start=vehicle+7;
++        istringstream aux(data.substr(start,data.find('\n',start)-start));
++        if(!readVehicle(aux))return false;
      }
+     if(auto at=data.find("\nFX ");at!=string::npos){
+@@ -83,4 +93,21 @@
+         if(!(stream>>version>>fx[0]>>fx[1]>>fx[2]) || version!=1)return false;
+         for(int amount:fx)if(amount<0 || amount>90000000)return false;
++    }
 +    if(auto at=data.find("\nLIFE3 ");at!=string::npos){
-+        istringstream extra(data.substr(at+7));int version=0;
++        const auto start=at+7;
++        istringstream extra(data.substr(start,data.find('\n',start)-start));
++        int version=0;
 +        if(!(extra>>version>>housing.kind>>housing.nextRentDay
 +            >>service.serving>>service.daysServed>>service.rank
 +            >>concerts.visits>>concerts.lastTicket) || version!=1)return false;
 +        if(housing.kind<0 || housing.kind>2 || housing.nextRentDay<0 || housing.nextRentDay>365*100
 +            || service.daysServed<0 || service.daysServed>365*100 || service.rank<0 || service.rank>2
 +            || concerts.visits<0 || concerts.visits>100000 || concerts.lastTicket<0 || concerts.lastTicket>1000000)return false;
-+    }
++        // Early preview saves wrote a literal backslash-n before EXTRA.
++        // Accept it only directly after the final LIFE3 field on this line.
++        if(vehicle==string::npos && extra.peek()=='\\'){
++            string marker;
++            if(extra>>marker && marker=="\\nEXTRA" && !readVehicle(extra))return false;
++        }
+     }
      auto off=data.find("\nLIFE ");
 --- a/src/daily.cpp
 +++ b/src/daily.cpp
