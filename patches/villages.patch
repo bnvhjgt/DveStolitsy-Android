@@ -1,0 +1,157 @@
+--- a/src/atlas.hpp
++++ b/src/atlas.hpp
+@@ -84,6 +84,7 @@
+     u16 seed=0;
+ #ifdef DV_PHONE
+     const struct Finish* exterior=nullptr;
++    int cottageFront=0;
+ #endif
+     double value=0;
+     string text;
+--- a/src/region.cpp
++++ b/src/region.cpp
+@@ -30,8 +30,17 @@
+             if(main)p.x=base.x+copysign(33.,p.x-base.x);
+             bool block=main || !rural;
+             double height=main?8.4:rural?4.76:3.21*(2+random.pick(town.kind?5:11));
+-            if(main || !rural || random.pick(5)>0)
++            if(main || !rural || random.pick(5)>0){
++                // Separate random stream keeps old lot occupancy and city layouts stable.
++                if(!block){
++                    Random lot(seed ^ (j>0?31u:71u) ^ (k>0?131u:211u));
++                    x=lot.range(4.45,6.45);z=lot.range(4.8,6.9);
++                    height=lot.range(3.17,3.85);
++                    p.x+=lot.range(-2.3,2.3);p.z+=lot.range(-2.,2.);
++                }
+                 item(Building,block?(main?1:2):5,height,{{p.x-x,p.z-z},{p.x+x,p.z-z},{p.x+x,p.z+z},{p.x-x,p.z+z}},random.pick(65535));
++                if(!block)tile.items.back().cottageFront=k;
++            }
+             item(Furniture,1,0,{p+P{0.,z+2.1}},seed);
+         }
+         item(Furniture,3,0,{q+P{9.,8.}},seed);
+--- a/src/scene.cpp
++++ b/src/scene.cpp
+@@ -1,4 +1,5 @@
+ #include "scene.hpp"
++#include "cottage.hpp"
+ #ifdef DV_PHONE
+ #include <atomic>
+ #include <deque>
+@@ -96,6 +97,17 @@
+         bool museum=landmark(f,201,{226363,226961});
+         bool imperial=landmark(f,28426,{226260,227538});
+         double h=buildingHeight(f,tile.zone),extent=max(f.box.w,f.box.h),breadth=min(f.box.w,f.box.h);
++#ifdef DV_PHONE
++        if(f.cottageFront){
++            cottage(obj,p,f.box.w*.5,f.box.h*.5,h,f.cottageFront,f.seed,hd);
++            P shadow=P{-.36,-.25}*h;
++            for(int j:{0,3}){
++                P a=outline[j],b=outline[(j+1)%4];
++                shade.patch(a,b,b+shadow,a+shadow,Color(0x2e1e35,51));
++            }
++            return;
++        }
++#endif
+         if(f.part() && (h<1.7 || (!hd && h<11) || (extent<3 && h<8)))return;
+         auto first=obj.size();
+         bool village=t==5 || (tile.zone<2 && t==4 && h<7 && extent<=24);
+--- a/src/journey.hpp
++++ b/src/journey.hpp
+@@ -2,7 +2,15 @@
+ #include "atlas.hpp"
+ namespace dv {
+ enum Status {OnRoad,Arrived,Boarding,AtStop};
++inline int rideClass(int kind,int selected){
++    return (kind==Bus || kind==Local || kind==Express) && selected>=0 && selected<=2 ? selected : 0;
++}
++inline int ridePrice(int kind,int base,int selected){
++    constexpr int percent[]={100,160,300};
++    return int(1LL*base*percent[rideClass(kind,selected)]/100);
++}
+ struct Ride{
++    int travelClass=0;
+     int line=-1,from=0,to=1,sign=1,next=1,last=0;
+     double d=0,velocity=0,dwell=0;
+     Status status=Boarding;
+--- a/src/game.cpp
++++ b/src/game.cpp
+@@ -190,11 +190,14 @@
+ #ifdef DV_PHONE
+     if(ride.active()){
+         if(auto mark=data.find("\nSEAT ");mark!=string::npos){
+-            istringstream pref(data.substr(mark+6));
++            auto end=data.find('\n',mark+6);
++            istringstream pref(data.substr(mark+6,end-(mark+6)));
+             int seat=0,side=0;double z=0;
+             auto bounds=aisleBounds();
+             if(pref>>seat>>z>>side && seat>=0 && seat<=2 && z>=bounds.first && z<=bounds.second){
+                 coach.place=seat;coach.z=z;mirror=side!=0;
++                int paid=0;
++                if(pref>>paid)ride.travelClass=rideClass(guide.routes[ride.line].type,paid);
+             }
+         }
+     }
+@@ -281,7 +284,7 @@
+     if(ride.active())out<<"STOP "<<int(ride.status)<<" "<<ride.last<<" "<<ride.next<<" "<<ride.dwell<<"\n";
+     out<<"MOBILE "<<phone.adaptive<<" "<<opt.stats<<" "<<ui().vectorFont<<"\n";
+     if(ride.active())
+-        out<<"SEAT "<<coach.place<<" "<<coach.z<<" "<<mirror<<"\n";
++        out<<"SEAT "<<coach.place<<" "<<coach.z<<" "<<mirror<<" "<<ride.travelClass<<"\n";
+     // Looking at another car must never replace the one being driven when Android suspends the activity.
+     bool inPreview=page==GaragePage && garage.entered>=0 && garage.model!=garage.entered;
+     out<<"CAR "<<(inPreview?garage.entered:garage.model)<<" "<<(inPreview?garage.oldPaint:garage.paint)<<" "<<inCar()<<" "<<garage.speed<<" "
+@@ -577,11 +580,7 @@
+     if(life.active){
+         auto& rt=guide.routes.at(i);
+         int price=fare(rt.type,abs(rt.stops.at(source).d-rt.stops.at(destination).d));
+-        if(page==TicketPage && (rt.type==Bus || rt.type==Express || rt.type==Local)){
+-            static constexpr int rates[]={100,160,300};
+-            int cls=clamp(ticket.travelClass,0,2);
+-            price=int((long long)price*rates[cls]/100);
+-        }
++        price=ridePrice(rt.type,price,page==TicketPage?ticket.travelClass:0);
+         if(life.pocket<price){notify("Недостаточно денег на билет",life.rub(price));return;}
+         life.pocket-=price;life.news("Билет оплачен • "+life.rub(price));
+     }
+@@ -590,6 +589,7 @@
+     road.active=false;customWalking=false;ride.board(guide,i,source,destination);
+     auto& line=guide.routes[i];
+ #ifdef DV_PHONE
++    ride.travelClass=rideClass(line.type,page==TicketPage?ticket.travelClass:0);
+     resetRemote(-1);garage.trip=false;life.boat=0;
+     coach.place=0;coach.z=guide.routes[i].type==Local?2.:0.;coach.side=coach.move=coach.step=0.;
+     pa={};quiet();folk.reset();
+--- a/src/tickets.cpp
++++ b/src/tickets.cpp
+@@ -100,10 +100,7 @@
+     string depart=transfer<72.?"Сесть в транспорт":"Перенестись и поехать";
+ #ifdef DV_PHONE
+     if(life.active){
+-        static constexpr int rates[]={100,160,300};
+-        int selected=clamp(ticket.travelClass,0,2);
+-        int base=fare(type,length);
+-        int total=int((long long)base*rates[selected]/100);
++        int total=ridePrice(type,fare(type,length),ticket.travelClass);
+         depart="Купить билет  ·  "+life.rub(total);
+     }
+ #endif
+--- a/src/coach.cpp
++++ b/src/coach.cpp
+@@ -413,7 +413,7 @@
+ // Build once, keep it in a static GPU buffer and transform the camera into
+ // the car's frame. New positions along a curve require no geometry uploads.
+ void Game::railRoom(){
+-    const int desiredVisualClass=clamp(ticket.travelClass,0,2);
++    const int desiredVisualClass=ride.travelClass;
+     static int renderedVisualClass=-1;
+     if(renderedVisualClass!=desiredVisualClass){
+         coach.geom.release();
+@@ -422,7 +422,7 @@
+     if(!coach.geom.id){
+         Mesh shell;
+         Interior train{shell,ui()};
+-        train.visualClass=clamp(ticket.travelClass,0,2);
++        train.visualClass=ride.travelClass;
+         train.hull();
+         for(int end:{-1,1})train.endwall(end);
+         shell.spotlight(0);

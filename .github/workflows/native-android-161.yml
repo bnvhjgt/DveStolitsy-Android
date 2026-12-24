@@ -1,4 +1,4 @@
-name: Native Two Capitals • Travel passport
+name: Native Two Capitals • Village houses and fares
 on:
   push:
     paths:
@@ -52,6 +52,12 @@ jobs:
           python3 patches/life_three_ui_only.py
           python3 patches/cabin_visual_classes.py
           python3 patches/russia_cities_ui.py
+          cp patches/cottage.hpp src/
+          patch --batch -p1 < patches/villages.patch
+          g++ -std=c++17 -DDV_PHONE -Isrc patches/cottage_test.cpp src/mesh.cpp -o /tmp/cottage_test
+          /tmp/cottage_test
+          javac -d /tmp android/java/ru/dvestolitsy/travel/Chip.java tests/ChipTest.java
+          java -cp /tmp ru.dvestolitsy.travel.ChipTest
       - name: Verify city list is connected to real title menu
         run: |
           set -euo pipefail
@@ -75,7 +81,7 @@ jobs:
           from pathlib import Path
           c=Path('src/coach.cpp').read_text()
           a=Path('src/aircabin.cpp').read_text()
-          assert 'train.visualClass=clamp(ticket.travelClass,0,2)' in c
+          assert 'train.visualClass=ride.travelClass' in c
           assert 'renderedVisualClass!=desiredVisualClass' in c
           assert 'Color(0xd9b977)' in c and 'Color(0x4c9068)' in c
           assert 'const int cabinClass=clamp(t.travelClass,0,2)' in a
@@ -240,7 +246,7 @@ jobs:
           from pathlib import Path
           manifest=Path('android/AndroidManifest.xml')
           text=manifest.read_text()
-          code=17000030
+          code=17000031
           text,n1=re.subn(r'android:versionCode="\d+"',f'android:versionCode="{code}"',text,count=1)
           text,n2=re.subn(r'android:versionName="[^"]+"','android:versionName="1.7.0-preview"',text,count=1)
           assert n1==1 and n2==1
@@ -321,14 +327,14 @@ jobs:
       - name: Name and checksum travel passport APK
         run: |
           set -euo pipefail
-          cp release/TwoCapitals-Android-arm64.apk release/TwoCapitals-1.7.0-preview-passport.apk
-          sha256sum release/TwoCapitals-1.7.0-preview-passport.apk
-          stat -c 'CITY_TRAVEL_APK_BYTES=%s' release/TwoCapitals-1.7.0-preview-passport.apk
+          cp release/TwoCapitals-Android-arm64.apk release/TwoCapitals-1.7.0-preview-villages.apk
+          sha256sum release/TwoCapitals-1.7.0-preview-villages.apk
+          stat -c 'CITY_TRAVEL_APK_BYTES=%s' release/TwoCapitals-1.7.0-preview-villages.apk
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: TwoCapitals-1.7.0-preview-passport
+          name: TwoCapitals-1.7.0-preview-villages
           path: |
-            release/TwoCapitals-1.7.0-preview-passport.apk
+            release/TwoCapitals-1.7.0-preview-villages.apk
             build-baseline.log
           if-no-files-found: warn
