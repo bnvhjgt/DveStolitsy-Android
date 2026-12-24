@@ -230,7 +230,8 @@ jobs:
           sed -i 's/ru\.dvestolitsy\.travel\.passport/ru.dvestolitsy.travel.villages/g' android/AndroidManifest.xml android/build.py
           sed -i 's/Две столицы · Паспорт/Мировая игра с мега/' android/res/values/style.xml
           sed -i 's/1\.7\.0-preview"/1.7.0-villages.31"/' src/menus.cpp
-          sed -i 's/ДВЕ СТОЛИЦЫ/МИРОВАЯ ИГРА С МЕГА/g; s/Две столицы/Мировая игра с мега/g' src/menus.cpp src/main.cpp
+          sed -i 's/ДВЕ СТОЛИЦЫ/МИРОВАЯ ИГРА С МЕГА/g; s/Две столицы/Мировая игра с мега/g' src/menus.cpp src/main.cpp src/news.cpp src/airticket.cpp src/permits.cpp src/daily.cpp
+          sed -i '/МИРОВАЯ ИГРА С МЕГА/s/13.3,0x98cfc3,true);/13.3,0x98cfc3,true,Left,l.w-40.);/' src/permits.cpp
           sed -i '/double titleH=c.measure/i\    titleSize*=min(1.,max(1.,w-420.)/max(1.,c.measure("МИРОВАЯ ИГРА С МЕГА",titleSize,true)));' src/menus.cpp
           grep -F 'c.label("МИРОВАЯ ИГРА С МЕГА"' src/menus.cpp
           echo "APK_SIGNING_MODE=temporary" >> "$GITHUB_ENV"
