@@ -1,0 +1,567 @@
+--- a/src/menus.cpp
++++ b/src/menus.cpp
+@@ -1,7 +1,8 @@
+ #include "style.hpp"
++#include "profiles.hpp"
+ namespace dv {
+ #ifdef DV_PHONE
+-static constexpr const char* gameVersion="1.7.0-villages.31";
++static constexpr const char* gameVersion="1.7.0-preview.32";
+ #else
+ static constexpr const char* gameVersion="1.1";
+ #endif
+@@ -50,7 +51,12 @@
+     string primary=started || hasSave?"Продолжить":"Начать прогулку";
+     double rowW=min(w-96.,912.),bh=clamp(h*.084,52.,67.),x=(w-rowW)*.5;
+     double a=rowW*.345,b=(rowW-a-36.)/3.;
++#ifdef DV_PHONE
++    button({cx-105,h-52,210,44},fmt("Сохранения  ·  %d",profiles.active),SaveIcon,[]{profiles.show(Profiles::Slots);},GlassButton,16.);
++    button({x,y,a,bh},primary,PlayIcon,[this]{beginJourney(*this);},GoldButton,clamp(bh*.34,17.,22.));
++#else
+     button({x,y,a,bh},primary,PlayIcon,[this]{startGame();},GoldButton,clamp(bh*.34,17.,22.));
++#endif
+     x+=a+12;
+     button({x,y,b,bh},"Карта",MapIcon,[this]{openMap(true);},GlassButton,17);x+=b+12;
+     button({x,y,b,bh},"Транспорт",TrainIcon,[this]{openTickets();},GlassButton,17);x+=b+12;
+@@ -127,7 +133,11 @@
+     pair("В меню",HomeIcon,[this]{saveState();open(TitlePage);},"Об игре",InfoIcon,[this]{open(CreditsPage);});
+ #endif
+ #ifndef __EMSCRIPTEN__
++#ifdef DV_PHONE
++    button({x,y,w,h1},"Сохранить и выйти",ExitIcon,[]{profiles.show(Profiles::Exit);},InkButton);
++#else
+     button({x,y,w,h1},"Сохранить и выйти",ExitIcon,[this]{saveState();running=false;},InkButton);
++#endif
+ #else
+     button({x,y,w,h1},"На весь экран",CompassIcon,[this]{fullscreen();},InkButton);
+ #endif
+@@ -258,3 +268,83 @@
+     button({b.r()-163,b.b()-58,139,39},"Назад",BackIcon,[this]{back();},GoldButton);
+ }
+ } // dv
++
++#ifdef DV_PHONE
++namespace dv {
++void drawProfiles(Game& g){
++    using S=Profiles;
++    auto& p=profiles;auto& c=g.ui();
++    c.rect(boxScreen(c),Color(0x071f2b,231));
++    Rect b=panelSize(c,750,484);pane(c,b);
++    const char* titles[]={"","Сохранения","Управление","Первые шаги","Выйти из игры?","Что нового","Сообщить о баге"};
++    g.header(b,titles[p.panel],p.error.empty()?fmt("1.7.0   /   32      •      Слот %d      •      Автосохранение",p.active):p.error,SaveIcon);
++    auto row=[&](int i,int j=0,int cols=1){
++        double w=(b.w-40)/cols;
++        return Rect{b.x+26+j*w,b.y+94+i*62.,w-12,50};
++    };
++    auto line=[&](int i,string text){c.label(text,b.cx(),row(i).cy(),18,ink,true,Center,b.w-70);};
++    auto close=[] {profiles.show(S::Closed);};
++    if(p.panel==S::Slots){
++        for(int i=1;i<=3;i++){
++            string label=fmt("Слот %d    /    ",i);
++            if(i==p.active)label+=p.damaged?"Ошибка чтения":g.started||g.hasSave?"Продолжить":"Начать прогулку";
++            else label+=p.occupied[i]?"Открыть сохранение":"Новая прогулка";
++            g.button(row(i-1),label,SaveIcon,[&g,i]{
++                if(i==profiles.active){
++                    if(profiles.damaged){profiles.error="Файл повреждён. Выбери другой слот.";return;}
++                    profiles.show(S::Closed);beginJourney(g);return;
++                }
++                if(g.started&&!g.saveState()){profiles.error="Не удалось сохранить текущий путь";return;}
++                if(!profiles.select(i)){profiles.error="Ошибка записи в хранилище";return;}
++                profiles.pending=i;
++            },i==p.active?GoldButton:PlainButton,17);
++        }
++        g.button(row(3,0,2),"Что нового",InfoIcon,[]{profiles.show(S::News);},PlainButton);
++        g.button(row(3,1,2),"Обучение",HelpIcon,[]{profiles.show(S::Intro);},PlainButton);
++        g.button(row(4,0,2),"Сообщить о баге",InfoIcon,[]{profiles.show(S::Report);},PlainButton);
++        g.button(row(4,1,2),"Управление",CameraIcon,[]{profiles.show(S::Controls);},PlainButton);
++        g.button(row(5),"Назад",ArrowIcon,close,InkButton);
++    }else if(p.panel==S::Controls){
++        g.button(row(0,0,2),fmt("Чувствительность   %d%%",50+25*p.speed),CameraIcon,[]{profiles.speed=(profiles.speed+1)%5;},PlainButton);
++        g.button(row(0,1,2),p.invert?"Инверсия Y   •   да":"Инверсия Y   •   нет",ArrowIcon,[]{profiles.invert=!profiles.invert;},PlainButton);
++        g.button(row(1,0,2),fmt("Джойстик   %d%%",80+p.size*20),WalkIcon,[]{profiles.size=(profiles.size+1)%3;},PlainButton);
++        const char* levels[]={"Ниже","По центру","Выше"};
++        g.button(row(1,1,2),string("Положение   •   ")+levels[p.height],WalkIcon,[]{profiles.height=(profiles.height+1)%3;},PlainButton);
++        g.button(row(2,0,2),p.extra?"Кнопка камеры   •   да":"Кнопка камеры   •   нет",CameraIcon,[]{profiles.extra=!profiles.extra;},PlainButton);
++        const char* modes[]={"Следом","От первого лица","Сверху","Пассажир","Спереди"};
++        g.button(row(2,1,2),modes[int(g.view)],CameraIcon,[&g]{g.cycleCamera();},PlainButton);
++        line(3,"Нажимай на параметр, чтобы менять его значение.");
++        g.button(row(4),"По умолчанию",SettingsIcon,[]{profiles.decode("");},PlainButton);
++        g.button(row(5),"Сохранить",CheckIcon,[&g,close]{if(g.saveState())close();else profiles.error="Не удалось сохранить настройки";},GoldButton);
++    }else if(p.panel==S::Exit){
++        line(1,"Перед выходом текущий путь сохранится.");
++        g.button(row(4,0,2),"Остаться",ArrowIcon,close,PlainButton);
++        g.button(row(4,1,2),"Выйти",ExitIcon,[&g]{if(!g.started||g.saveState())g.running=false;else profiles.error="Ошибка сохранения. Игра остаётся открытой.";},GoldButton);
++    }else if(p.panel==S::Intro){
++        const char* steps[]={"Передвижение","Камера","Маршрут"};
++        const char* tips[]={"Тяни джойстик слева. Нажми «Бег», чтобы ускориться.","Проведи пальцем справа. Два пальца меняют масштаб.","Открой «Карта», выбери точку и нажми «Пешком»."};
++        line(0,fmt("%d / 3     ",p.step+1)+steps[p.step]);line(2,tips[p.step]);
++        auto play=[&g,close]{close();g.startGame();g.saveState();};
++        g.button(row(5,0,2),"Пропустить",ArrowIcon,play,PlainButton);
++        g.button(row(5,1,2),p.step==2?"В игру":"Далее",PlayIcon,[play]{if(profiles.step==2)play();else ++profiles.step;},GoldButton);
++    }else if(p.panel==S::News){
++        line(0,"Три отдельных путешествия с резервными копиями.");
++        line(1,"Прежний путь остаётся в первом слоте.");
++        line(2,"Настрой чувствительность камеры и размер джойстика.");
++        line(3,"На паузе можно сохранить игру вручную.");
++        g.button(row(5),"К слотам",ArrowIcon,[]{profiles.show(S::Slots);},GoldButton);
++    }else{
++        line(0,"Скопируй сведения и добавь шаги для повторения ошибки.");
++        line(1,"Вставь текст в сообщение разработчику.");
++        g.button(row(3),"Скопировать сведения",InfoIcon,[&g]{
++            string info=fmt("17000032, slot %d, %dx%d, %.1f FPS, ",profiles.active,g.engine.width,g.engine.height,g.fps)+g.engine.gpuName+", "+g.currentCity;
++            profiles.error=SDL_SetClipboardText(info.c_str())==0?"Скопировано":"Буфер обмена недоступен";
++        },PlainButton);
++        g.button(row(4),"Открыть GitHub Issues",ArrowIcon,[]{
++            if(SDL_OpenURL("https://github.com/bnvhjgt/DveStolitsy-Android/issues/new")!=0)profiles.error="Не удалось открыть браузер";
++        },GoldButton);
++        g.button(row(5),"Назад",ArrowIcon,[]{profiles.show(S::Slots);},PlainButton);
++    }
++}
++}
++#endif
+--- a/src/game.cpp
++++ b/src/game.cpp
+@@ -1,4 +1,5 @@
+ #include "game.hpp"
++#include "profiles.hpp"
+ #include <sstream>
+ #include <iomanip>
+ namespace dv {
+@@ -30,7 +31,13 @@
+     #ifndef __EMSCRIPTEN__
+     if(readSave){
+         char* p=SDL_GetPrefPath("TwoCapitals","Travel");
+-        if(p){storage=string(p)+"journey.sav";SDL_free(p);}
++        if(p){
++#ifdef DV_PHONE
++            profiles.read(p);storage=profiles.path(profiles.active);
++#else
++            storage=string(p)+"journey.sav";
++#endif
++            SDL_free(p);}
+     }
+     #else
+     if(readSave)storage="browser";
+@@ -67,12 +74,13 @@
+     if(storage.empty())return false;
+ #ifdef DV_PHONE
+     bool playing=false;
+-    journal.load(storage,[&](const string& payload){
++    bool accepted=journal.load(storage,[&](const string& payload){
+         bool valid=false;
+         playing=restoreState(payload,valid);
+         return valid;
+     });
+     restoredBackup=journal.recovered;
++    profiles.damaged=!accepted && profiles.exists(profiles.active);
+     return playing;
+ #else
+     string data;
+@@ -139,6 +147,7 @@
+     valid=true;
+     opt=config;
+ #ifdef DV_PHONE
++    profiles.decode(data);
+     life=std::move(readLife);resetRemote(life.remote);
+     companions=Company();
+     if(auto at=data.find("\nOUTINGS ");at!=string::npos){
+@@ -282,6 +291,7 @@
+     out<<"VIEW "<<turnOffset<<" "<<zoom<<" "<<mirror<<"\n";
+     if(life.boat)out<<"DECK1 "<<deck.x<<" "<<deck.z<<" "<<deck.seat<<" "<<heading<<"\n";
+     if(ride.active())out<<"STOP "<<int(ride.status)<<" "<<ride.last<<" "<<ride.next<<" "<<ride.dwell<<"\n";
++    out<<"PAD32 "<<profiles.speed<<" "<<profiles.size<<" "<<profiles.height<<" "<<profiles.invert<<" "<<profiles.extra<<"\n";
+     out<<"MOBILE "<<phone.adaptive<<" "<<opt.stats<<" "<<ui().vectorFont<<"\n";
+     if(ride.active())
+         out<<"SEAT "<<coach.place<<" "<<coach.z<<" "<<mirror<<" "<<ride.travelClass<<"\n";
+@@ -293,7 +303,7 @@
+     auto data=out.str();bool success=false;
+     if(!storage.empty()){
+         #ifdef DV_PHONE
+-        success=journal.save(storage,data);
++        success=!profiles.damaged && journal.save(storage,data);
+         #elif defined(__EMSCRIPTEN__)
+         success=browserWrite(data.c_str());
+         #else
+@@ -363,6 +373,9 @@
+     }
+ }
+ void Game::back(){
++#ifdef DV_PHONE
++    if(profiles.panel){profiles.show(Profiles::Closed);return;}
++#endif
+     if(page==TitlePage)return;
+ #ifdef DV_PHONE
+     if(hall.active() && page==PlayPage){
+--- a/src/input.cpp
++++ b/src/input.cpp
+@@ -1,4 +1,5 @@
+ #include "game.hpp"
++#include "profiles.hpp"
+ namespace dv {
+ void Game::fullscreen(){
+     if(!window)return;
+@@ -11,6 +12,9 @@
+ }
+ void Game::look(double dx,double dy){
+ #ifdef DV_PHONE
++    dx*=.5+.25*profiles.speed;dy*=(.5+.25*profiles.speed)*(profiles.invert?-1:1);
++#endif
++#ifdef DV_PHONE
+     if(page==PlayPage && hall.active()){
+         if(!hall.sheet){
+             hall.yaw=spin(hall.yaw+dx*.00422);
+@@ -374,9 +378,9 @@
+         auto sc=e.key.keysym.scancode;
+ #ifdef DV_PHONE
+         if(sc==SDL_SCANCODE_AC_BACK)sc=SDL_SCANCODE_ESCAPE;
++        if(profiles.panel){if(sc==SDL_SCANCODE_ESCAPE && e.type==SDL_KEYDOWN && !e.key.repeat)back();break;}
+         if(sc==SDL_SCANCODE_ESCAPE && page==TitlePage && e.type==SDL_KEYDOWN && !e.key.repeat){
+-            if(started)saveState();
+-            running=false;break;
++            profiles.show(Profiles::Exit);break;
+         }
+ #endif
+         if(int(sc)>=0 && int(sc)<SDL_NUM_SCANCODES)key[sc]=e.type==SDL_KEYDOWN;
+@@ -414,6 +418,9 @@
+             if(buttonFinger==-1){buttonFinger=id;pointer(at,1);}
+         }else if(id==joystick){
+             joyInput=(at-joyCenter)/49.;
++#ifdef DV_PHONE
++            joyInput=joyInput/profiles.scale();
++#endif
+             if(up){joystick=-1;joyInput={};}
+         }else if(id==lookFinger){
+             if(!up)look((at.x-lookAt.x)*1.28,(at.z-lookAt.z)*1.28);
+--- a/src/hud.cpp
++++ b/src/hud.cpp
+@@ -1,4 +1,5 @@
+ #include "style.hpp"
++#include "profiles.hpp"
+ namespace dv {
+ void Game::compass(P p,double a,double size,Color color){
+     P f=dir(a),r=f.right();
+@@ -335,10 +336,14 @@
+     auto& c=ui();
+     if((road.active || ride.active()) && !inAisle())return;
+     auto p=joystick==-1?P{103.,H()-101.}:joyCenter;
+-    c.disk(p,61.,Color(0x102d36,106),36);
+-    c.arc(p,60.,0,tau,1.5,Color(0xeefcff,149),36);
++    double factor=1.;
++#ifdef DV_PHONE
++    factor=profiles.scale();if(joystick==-1)p.z-=22.*(profiles.height-1);
++#endif
++    c.disk(p,61.*factor,Color(0x102d36,106),36);
++    c.arc(p,60.*factor,0,tau,1.5,Color(0xeefcff,149),36);
+     P thumb=joyInput.len()>1.?joyInput.unit():joyInput;
+-    c.disk(p+thumb*35.,22.,Color(0xffffff,186),22);
++    c.disk(p+thumb*(35.*factor),22.*factor,Color(0xffffff,186),22);
+ #ifndef DV_PHONE
+     button({182,H()-64,43,43},"",MapIcon,[this]{openMap();},GlassButton);
+ #endif
+@@ -398,6 +403,9 @@
+     if(flash>.0)c.rect(boxScreen(c),Color(0xffefd3,int(151*flash/.34)));
+ }
+ void Game::drawPage(){
++#ifdef DV_PHONE
++    if(profiles.panel){drawProfiles(*this);return;}
++#endif
+     switch(page){
+         case InspectorPage:
+ #ifdef DV_PHONE
+--- a/src/handheld.cpp
++++ b/src/handheld.cpp
+@@ -1,4 +1,5 @@
+ #include "style.hpp"
++#include "profiles.hpp"
+ #ifdef DV_PHONE
+ namespace dv {
+ void Game::phoneOptions(){
+@@ -42,7 +43,8 @@
+     row(4,"Шаг 100 км за 5 минут",&opt.fast);
+     row(5,"Счётчик кадров",&opt.stats);
+     divider(c,b,b.b()-78);
+-    double audioW=(edge-184.-start)/3.;
++    double audioW=(edge-184.-start)/4.;
++    button({start+3*audioW,b.b()-62,audioW-9,46},"Управление",CameraIcon,[]{profiles.show(Profiles::Controls);},TealButton,14.);
+     auto audioSwitch=[&](int n,const char* title,bool* on){
+         button({start+n*audioW,b.b()-62,audioW-9,46},title,*on?CheckIcon:NoIcon,[this,on,n]{
+             *on=!*on;
+@@ -82,6 +84,7 @@
+     c.label("Меняй вид кнопкой с камерой. В транспорте есть место у окна.",b.x+27,b.b()-42,14.,faint,false,Left,b.w-268.);
+ }
+ void Game::phoneWalk(){
++    if(profiles.extra && !ride.active() && !road.active)button({194.,H()-213,117,49},"Камера",CameraIcon,[this]{cycleCamera();},GlassButton,14.);
+     double x=24.,y=H()-90.;
+     if(inCar()){
+         button({x+clamp(W()*.161,155.,218.)+12,y,147,52},"Автопарк",CarIcon,[this]{enterGarage();},GlassButton,14.8);
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -1,4 +1,5 @@
+ #include "game.hpp"
++#include "profiles.hpp"
+ #include <sstream>
+ #include <fstream>
+ #include <iostream>
+@@ -288,14 +289,16 @@
+ struct Application{
+     SDL_Window* window=nullptr;
+     SDL_GLContext context=nullptr;
+-    Game game;
++    unique_ptr<Game> session=make_unique<Game>();
+     double prev=0,rateTime=0;int frameTick=0;
+     bool test=false,noSave=false,showTest=false;
++    bool qa=false;
+     int width=1184,height=666;
+ #ifdef DV_DESKTOP
+     Script script;
+ #endif
+     void init(int argc,char** argv){
++        auto& game=*session;
+         string dir="data/";
+         SDL_SetMainReady();
+ #ifdef __ANDROID__
+@@ -313,6 +316,14 @@
+ #endif
+         for(int i=1;i<argc;i++){
+             string a=argv[i];
++#if defined(DV_PHONE) && defined(__linux__)
++            if(a=="--qa"){
++                char temp[]="/tmp/mega32-XXXXXX";
++                if(!mkdtemp(temp)||SDL_setenv("XDG_DATA_HOME",temp,1)!=0)throw runtime_error("QA sandbox");
++                SDL_setenv("SDL_VIDEODRIVER","offscreen",1);SDL_setenv("SDL_AUDIODRIVER","dummy",1);
++                test=qa=true;width=800;height=470;
++            }
++#endif
+             if(a=="--size" && i+2<argc){width=clamp(atoi(argv[++i]),640,3840);height=clamp(atoi(argv[++i]),360,2160);}
+             else if(a=="--no-save")noSave=true;
+             else if(a=="--compat")SDL_SetHint("DV_LEGACY_GL","1");
+@@ -402,6 +413,7 @@
+ #ifdef __ANDROID__
+         __android_log_write(ANDROID_LOG_INFO,"DveStolitsy","Graphics context ready");
+ #endif
++        if(qa)noSave=false;
+         game.init(window,dir,!noSave);resize();
+ #ifdef __ANDROID__
+         SDL_Log("DV1 Ready %dx%d GPU %s, %d routes",width,height,game.engine.gpuName.c_str(),int(game.guide.routes.size()));
+@@ -416,10 +428,12 @@
+         prev=rateTime=seconds();
+     }
+     void resize(){
++        auto& game=*session;
+         SDL_GL_GetDrawableSize(window,&width,&height);
+         game.engine.resize(width,height);
+     }
+     void loop(){
++        auto& game=*session;
+         double begin=seconds();
+ #ifdef __EMSCRIPTEN__
+         if(begin-prev<1./game.opt.target-.0017)return;
+@@ -430,6 +444,16 @@
+         SDL_Event ev;
+         while(SDL_PollEvent(&ev))if(!test)game.event(ev);
+         if(!game.running)return;
++#ifdef DV_PHONE
++        if(profiles.pending){
++            auto dir=game.dataPath;game.started=false;game.shutdown();
++            session.reset();profiles=Profiles{};session=make_unique<Game>();
++            session->init(window,dir,true);resize();prev=seconds();
++            if(profiles.damaged)profiles.show(Profiles::Slots);
++            else if(session->page==TitlePage)beginJourney(*session);
++            return;
++        }
++#endif
+         resize();
+         // Automatic walking follows an arclength, so slow map frames can be
+         // integrated in a single step. Keep a guard for sleeping devices.
+@@ -469,8 +493,11 @@
+         }
+ #endif
+     }
++#if defined(DV_DESKTOP) && defined(DV_PHONE) && defined(__linux__)
++#include "qa32.inc"
++#endif
+     void shutdown(){
+-        game.shutdown();
++        session->shutdown();
+         SDL_GL_DeleteContext(context);SDL_DestroyWindow(window);SDL_Quit();
+     }
+ };
+@@ -485,7 +512,7 @@
+ }
+ extern "C" EMSCRIPTEN_KEEPALIVE void browserSearch(const char* s,int cmd){
+     if(!browserApp)return;
+-    Game& g=browserApp->game;
++    Game& g=*browserApp->session;
+     if(!g.map.search && !g.ticket.search)return;
+     if(cmd==1 || cmd==2)g.keydown(cmd==1?SDL_SCANCODE_RETURN:SDL_SCANCODE_ESCAPE,false);
+     else if(s){
+@@ -495,7 +522,7 @@
+     }
+ }
+ extern "C" EMSCRIPTEN_KEEPALIVE void saveForBrowser(){
+-    if(browserApp && browserApp->game.started)browserApp->game.saveState();
++    if(browserApp && browserApp->session->started)browserApp->session->saveState();
+ }
+ #endif
+ }
+@@ -515,11 +542,14 @@
+ #endif
+         auto app=make_unique<Application>();
+         app->init(argc,argv);
++#if defined(DV_DESKTOP) && defined(DV_PHONE) && defined(__linux__)
++        if(app->qa){int result=app->runQA();app->shutdown();return result;}
++#endif
+ #ifdef __EMSCRIPTEN__
+         browserApp=app.release();
+         emscripten_set_main_loop(frame,0,1);
+ #else
+-        while(app->game.running)app->loop();
++        while(app->session->running)app->loop();
+         app->shutdown();
+ #endif
+     }catch(const exception& ex){
+--- a/src/profiles.hpp
++++ b/src/profiles.hpp
+@@ -0,0 +1,53 @@
++#pragma once
++#include "game.hpp"
++#ifdef DV_PHONE
++#include <fstream>
++#include <sstream>
++namespace dv {
++struct Profiles {
++    enum Panel {Closed,Slots,Controls,Intro,Exit,News,Report};
++    Panel panel=Closed;
++    string root,error;
++    int active=1,pending=0,step=0,speed=2,size=1,height=1;
++    bool invert=false,extra=false,damaged=false,occupied[4]={};
++    double scale()const{return .8+.2*size;}
++    string path(int i)const{return root+(i==1?"journey.sav":fmt("journey%d.sav",i));}
++    bool exists(int i)const{
++        for(auto suffix:{"",".tmp",".bak",".bak.tmp"})
++            if(ifstream(path(i)+suffix,ios::binary))return true;
++        return false;
++    }
++    void show(Panel p){
++        panel=p;error.clear();step=0;
++        if(p==Slots)for(int i=1;i<=3;++i)occupied[i]=exists(i);
++    }
++    void read(const string& dir){
++        root=dir;int id=1;
++        if(ifstream(root+"active.slot")>>id && id>=1 && id<=3)active=id;
++    }
++    bool select(int i){
++        if(i<1||i>3||root.empty())return false;
++        string path=root+"active.slot",tmp=path+".tmp";
++        ofstream out(tmp);out<<i;out.close();
++        return out && rename(tmp.c_str(),path.c_str())==0;
++    }
++    void decode(const string& data){
++        speed=2;size=height=1;invert=extra=false;
++        auto pos=data.find("\nPAD32 ");
++        if(pos==string::npos)return;
++        int a,b,c,d,e;istringstream in(data.substr(pos+7));
++        if(in>>a>>b>>c>>d>>e){
++            speed=clamp(a,0,4);size=clamp(b,0,2);height=clamp(c,0,2);
++            invert=d==1;extra=e==1;
++        }
++    }
++};
++inline Profiles profiles;
++void drawProfiles(Game&);
++inline void beginJourney(Game& g){
++    if(profiles.damaged){profiles.show(Profiles::Slots);return;}
++    if(!g.started&&!g.hasSave)profiles.show(Profiles::Intro);
++    else g.startGame();
++}
++}
++#endif
+--- a/src/qa32.inc
++++ b/src/qa32.inc
+@@ -0,0 +1,86 @@
++    int runQA(){
++        int total=0,failed=0;
++        auto check=[&](bool ok,const char* title){
++            printf("%s %02d %s\n",ok?"PASS":"FAIL",++total,title);fflush(stdout);
++            if(!ok)++failed;
++        };
++        auto tap=[&](double x,double y){
++            auto& g=*session;g.draw();
++            g.pointer({x,y},1);g.pointer({x,y},2);
++        };
++        auto shot=[&](const char* file){
++            session->draw();auto f=fopen(file,"wb");if(!f)throw runtime_error("QA screenshot");
++            script.grab(*session,f,true);fclose(f);
++        };
++        using S=Profiles;
++        auto& g=*session;g.draw();
++        if(g.storage.find(string(getenv("XDG_DATA_HOME"))+"/")!=0)throw runtime_error("QA path");
++        double x=g.W()/2,y=g.H()/2;
++        check(g.page==TitlePage&&!g.hasSave,"new profile");
++        tap(x,g.H()-30);check(profiles.panel==S::Slots,"open slots");
++        shot("slots.ppm");
++        tap(x+160,y+125);check(profiles.panel==S::Controls,"open controls");
++        tap(x-160,y-123);check(profiles.speed==3,"sensitivity");
++        tap(x+160,y-123);check(profiles.invert,"vertical inversion");
++        tap(x-160,y-61);check(profiles.size==2,"stick size");
++        tap(x+160,y-61);check(profiles.height==2,"stick height");
++        tap(x-160,y+1);check(profiles.extra,"extra camera button");
++        tap(x+160,y+1);check(g.view==Inside,"camera mode");
++        shot("controls.ppm");
++        tap(x,y+187);check(!profiles.panel&&g.infoSaved,"write settings");
++        tap(x,g.H()-30);tap(x,y-123);check(profiles.panel==S::Intro,"tutorial");
++        tap(x+160,y+187);check(profiles.step==1,"camera instructions");
++        tap(x+160,y+187);check(profiles.step==2,"map instructions");
++        tap(x+160,y+187);check(g.started&&g.page==PlayPage,"start walk");
++        g.opt.quality=-1;g.opt.crowds=false;
++        for(int i=0;i<24;++i){g.tick(.05);g.draw();}
++        check(!g.currentCity.empty(),"city");
++        check(g.guide.contains(g.pos),"coordinates");
++        check(g.life.pocket>=0&&g.life.vault>=0,"money");
++        check(g.ride.line==-1&&!g.road.active,"no phantom ride");
++        check(g.scene.ready,"scene ready");
++        check(!g.scene.obstacle(g.pos,true),"outside solid building");
++        double yaw=g.yaw,pitch=g.pitch;g.look(12,6);
++        check(yaw!=g.yaw,"camera yaw");check(g.pitch>pitch,"camera inverted pitch");
++        SDL_Event e{};e.tfinger.fingerId=88;e.tfinger.x=.1;e.tfinger.y=.81;
++        e.type=SDL_FINGERDOWN;g.event(e);check(g.joystick==88,"stick press");
++        e.type=SDL_FINGERMOTION;e.tfinger.y=.705;g.event(e);check(g.joyInput.len()>.1,"stick move");
++        e.type=SDL_FINGERUP;g.event(e);check(g.joystick==-1&&!g.joyInput.len(),"stick release");
++        glFinish();double start=seconds();
++        for(int i=0;i<60;i++){g.tick(1./30.);g.draw();SDL_GL_SwapWindow(window);}
++        glFinish();double fps=60./(seconds()-start);
++        printf("FPS %.2f %dx%d Economy, crowds off, 60 rendered frames\n",fps,width,height);
++        shot("walk.ppm");
++        g.autosave=16.98;g.tick(.1);check(g.infoSaved&&g.autosave<1,"auto save threshold");
++        g.open(PausePage);check(g.page==PausePage,"pause");
++        g.open(TitlePage);g.life.pocket=123456;
++        check(g.saveState(),"manual save");
++        auto path=g.storage;
++        auto switchTo=[&](int n){
++            session->open(TitlePage);tap(x,session->H()-30);tap(x,y-123+62*(n-1));
++            if(profiles.pending)loop();
++        };
++        switchTo(2);check(profiles.active==2&&profiles.panel==S::Intro,"empty second slot");
++        if(profiles.active!=2)return 2;
++        tap(x-160,y+187);check(session->started&&session->life.pocket!=123456,"tutorial skip and isolated cash");
++        session->life.pocket=765432;check(session->saveState(),"save second");
++        switchTo(3);check(profiles.active==3&&profiles.panel==S::Intro,"empty third slot");
++        tap(x-160,y+187);check(session->storage!=path&&session->saveState(),"save third");
++        switchTo(1);check(session->life.pocket==123456&&profiles.speed==3&&profiles.invert,"first slot restored");
++        switchTo(2);check(session->life.pocket==765432,"second slot restored");
++        ofstream(path)<<"DV4 broken";
++        switchTo(1);check(session->hasSave&&!profiles.damaged&&session->journal.recovered,"backup after bad primary");
++        check(session->saveState(),"repair primary");
++        string raw,body;ifstream file(path);raw.assign(istreambuf_iterator<char>(file),{});
++        check(Journal::check(raw,body),"check repaired file");
++        auto at=body.find("PAD32 ");
++        if(at!=string::npos)body.erase(at,body.find('\n',at)-at+1);
++        bool valid=false;
++        check(session->restoreState(body,valid)&&valid&&profiles.speed==2&&!profiles.invert,"031 default controls");
++        check(!Journal::check(raw.substr(0,raw.size()/2),body),"reject interrupted write");
++        session->open(TitlePage);e.type=SDL_KEYDOWN;e.key.keysym.scancode=SDL_SCANCODE_AC_BACK;e.key.repeat=0;
++        session->event(e);check(profiles.panel==S::Exit&&session->running,"confirm exit");
++        tap(x-160,y+125);check(!profiles.panel&&session->running,"cancel exit");
++        printf("RESULT %d/%d, FAIL %d\n",total-failed,total,failed);
++        return failed?1:0;
++    }
