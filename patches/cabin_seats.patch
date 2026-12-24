@@ -1,0 +1,39 @@
+--- a/src/air.hpp
++++ b/src/air.hpp
+@@ -15,6 +15,9 @@
+     double aisleZ(int row)const{return door()+1.74+(row-1)*(shortBody?.843:.813);}
+     int rows()const{return shortBody?20:30;}
+     int firstColumn()const{return shortBody?1:0;}
++    bool hasSeat(int cls,int col)const{
++        return col>=firstColumn() && col<6 && (cls!=2 || col==firstColumn() || col==2 || col==5);
++    }
+     double seatX(int column)const{
+         return aisle()+(column<3?-1.:1.)*(.531+.486*(column<3?2-column:column-3));
+     }
+--- a/src/aircabin.cpp
++++ b/src/aircabin.cpp
+@@ -119,14 +119,14 @@
+     Color trim=cabinClass==2?Color(0xe9d9b4):cabinClass==1?Color(0xb3d7bd):
+         (a.shortBody?Color(0xbc2f3e):orange);
+     for(int row=1;row<=a.rows();row++)for(int col=a.firstColumn();col<6;col++){
++        if(!a.hasSeat(cabinClass,col))continue;
+         if(dialogue && row==a.row(t.seat) && col>=3)continue;
+         double x=a.seatX(col),z=a.aisleZ(row);
+         bool target=t.stage==AirAisle && row==a.row(t.seat) && col==a.seatColumn(t.seat);
+         Color seat=target?Color(0x147f80):cover;
+         auto c=[&](double h,double d,double w,double height,double depth,Color color){box(x,y+h,z+d,w,height,depth,color);};
+         c(.085,0,.218,.31,.278,0x66707b);
+-        if(cabinClass==2 && col!=a.firstColumn() && col!=5)continue;
+-        c(.345,-.015,cabinClass==2?.57:.458,.118,.541,seat);
++        c(.345,-.015,cabinClass==2 && !a.shortBody?.57:.458,.118,.541,seat);
+         if(cabinClass>=1){
+             // Business and comfort receive visible armrest/side table.
+             c(.54,-.22,cabinClass==2?.42:.25,.09,.27,trim);
+@@ -160,6 +160,7 @@
+ void Art::peopleInside(bool dialogue){
+     auto a=t.model();
+     for(int row=1;row<=a.rows();++row)for(int col=a.firstColumn();col<6;col++){
++        if(!a.hasSeat(t.travelClass,col))continue;
+         if(dialogue && row==a.row(t.seat) && col>=3)continue;
+         unsigned seed=15863*row+1347*col+3343;
+         if((row==a.row(t.seat) && (col==a.seatColumn(t.seat) || col==a.firstColumn() || col==5))

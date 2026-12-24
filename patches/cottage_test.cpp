@@ -1,8 +1,13 @@
 #include "cottage.hpp"
+#include "air.hpp"
 #include "journey.hpp"
 #include <cassert>
 using namespace dv;
 int main(){
+    for(bool small:{false,true})for(int cls:{0,1,2})for(int i=0;i<9;i++){
+        Aircraft a{small};
+        assert(a.hasSeat(cls,a.seatColumn(i)) && a.row(i)<=a.rows());
+    }
     size_t nearMax=0,farMax=0;
     for(int i=0;i<256;++i){
         Random rng(i);

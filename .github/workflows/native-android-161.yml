@@ -54,6 +54,7 @@ jobs:
           python3 patches/russia_cities_ui.py
           cp patches/cottage.hpp src/
           patch --batch -p1 < patches/villages.patch
+          patch --batch -p1 < patches/cabin_seats.patch
           g++ -std=c++17 -DDV_PHONE -Isrc patches/cottage_test.cpp src/mesh.cpp -o /tmp/cottage_test
           /tmp/cottage_test
           javac -d /tmp android/java/ru/dvestolitsy/travel/Chip.java tests/ChipTest.java
@@ -85,7 +86,7 @@ jobs:
           assert 'renderedVisualClass!=desiredVisualClass' in c
           assert 'Color(0xd9b977)' in c and 'Color(0x4c9068)' in c
           assert 'const int cabinClass=clamp(t.travelClass,0,2)' in a
-          assert 'cabinClass==2 && col!=a.firstColumn()' in a
+          assert a.count('!a.hasSeat(')==2
           print('CABIN_GEOMETRY_CLASS_DEPENDENCY_VERIFIED')
           PY
       - name: Verify three real title menu buttons and handlers
@@ -222,24 +223,14 @@ jobs:
           for asset in world.dwm voices.dvb ru-0.22.zip; do
             test -s "data/$asset" || { echo "FULL_ASSET_MISSING: data/$asset"; exit 1; }
           done
-      - name: Configure stable APK signing identity and version
-        env:
-          DV_SIGN_P12_BASE64: ${{ secrets.DV_SIGN_P12_BASE64 }}
-          DV_SIGN_PASSWORD: ${{ secrets.DV_SIGN_PASSWORD }}
+      - name: Isolate the village demo and its saves
         run: |
           set -euo pipefail
-          if [[ -n "$DV_SIGN_P12_BASE64" && -n "$DV_SIGN_PASSWORD" ]]; then
-            python3 patches/configure_ci_signing.py
-            echo DV_SIGN_DIR=/tmp/twocapitals-signing >> "$GITHUB_ENV"
-            echo "APK_SIGNING_MODE=persistent (updates supported when installed certificate matches)"
-          elif [[ -z "$DV_SIGN_P12_BASE64" && -z "$DV_SIGN_PASSWORD" ]]; then
-            python3 patches/configure_preview.py
-            echo "::notice::APK_SIGNING_MODE=temporary. Separate passport app with independent saves."
-            echo "APK_SIGNING_MODE=temporary" >> "$GITHUB_ENV"
-          else
-            echo "::error::Partial signing configuration: both secrets must be set together"
-            exit 1
-          fi
+          python3 patches/configure_preview.py
+          sed -i 's/ru\.dvestolitsy\.travel\.passport/ru.dvestolitsy.travel.villages/g' android/AndroidManifest.xml android/build.py
+          sed -i 's/Две столицы · Паспорт/Две столицы · Сёла/' android/res/values/style.xml
+          sed -i 's/1\.7\.0-preview"/1.7.0-villages.31"/' src/menus.cpp
+          echo "APK_SIGNING_MODE=temporary" >> "$GITHUB_ENV"
           python3 - <<'PY'
           import os
           import re
@@ -248,7 +239,7 @@ jobs:
           text=manifest.read_text()
           code=17000031
           text,n1=re.subn(r'android:versionCode="\d+"',f'android:versionCode="{code}"',text,count=1)
-          text,n2=re.subn(r'android:versionName="[^"]+"','android:versionName="1.7.0-preview"',text,count=1)
+          text,n2=re.subn(r'android:versionName="[^"]+"','android:versionName="1.7.0-villages.31"',text,count=1)
           assert n1==1 and n2==1
           manifest.write_text(text)
           print('APK_VERSION_CODE',code)
@@ -261,8 +252,8 @@ jobs:
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify release/TwoCapitals-Android-arm64.apk
           if [[ "${APK_SIGNING_MODE:-persistent}" == temporary ]]; then
             badging=build/android/package-arm64-v8a/manifest.txt
-            grep -F "package: name='ru.dvestolitsy.travel.passport'" "$badging"
-            grep -F "application-label:'Две столицы · Паспорт'" "$badging"
+            grep -F "package: name='ru.dvestolitsy.travel.villages'" "$badging"
+            grep -F "application-label:'Две столицы · Сёла'" "$badging"
           fi
           sha256sum release/TwoCapitals-Android-arm64.apk
           stat -c 'APK_BYTES=%s' release/TwoCapitals-Android-arm64.apk
@@ -327,14 +318,14 @@ jobs:
       - name: Name and checksum travel passport APK
         run: |
           set -euo pipefail
-          cp release/TwoCapitals-Android-arm64.apk release/TwoCapitals-1.7.0-preview-villages.apk
-          sha256sum release/TwoCapitals-1.7.0-preview-villages.apk
-          stat -c 'CITY_TRAVEL_APK_BYTES=%s' release/TwoCapitals-1.7.0-preview-villages.apk
+          cp release/TwoCapitals-Android-arm64.apk release/TwoCapitals-1.7.0-villages.31.apk
+          sha256sum release/TwoCapitals-1.7.0-villages.31.apk
+          stat -c 'CITY_TRAVEL_APK_BYTES=%s' release/TwoCapitals-1.7.0-villages.31.apk
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: TwoCapitals-1.7.0-preview-villages
+          name: TwoCapitals-1.7.0-villages.31
           path: |
-            release/TwoCapitals-1.7.0-preview-villages.apk
+            release/TwoCapitals-1.7.0-villages.31.apk
             build-baseline.log
           if-no-files-found: warn
