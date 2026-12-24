@@ -1,4 +1,4 @@
-name: Native Two Capitals • Village houses and fares
+name: Мировая игра с мега • Сёла и транспорт
 on:
   push:
     paths:
@@ -228,8 +228,11 @@ jobs:
           set -euo pipefail
           python3 patches/configure_preview.py
           sed -i 's/ru\.dvestolitsy\.travel\.passport/ru.dvestolitsy.travel.villages/g' android/AndroidManifest.xml android/build.py
-          sed -i 's/Две столицы · Паспорт/Две столицы · Сёла/' android/res/values/style.xml
+          sed -i 's/Две столицы · Паспорт/Мировая игра с мега/' android/res/values/style.xml
           sed -i 's/1\.7\.0-preview"/1.7.0-villages.31"/' src/menus.cpp
+          sed -i 's/ДВЕ СТОЛИЦЫ/МИРОВАЯ ИГРА С МЕГА/g; s/Две столицы/Мировая игра с мега/g' src/menus.cpp src/main.cpp
+          sed -i '/double titleH=c.measure/i\    titleSize*=min(1.,max(1.,w-420.)/max(1.,c.measure("МИРОВАЯ ИГРА С МЕГА",titleSize,true)));' src/menus.cpp
+          grep -F 'c.label("МИРОВАЯ ИГРА С МЕГА"' src/menus.cpp
           echo "APK_SIGNING_MODE=temporary" >> "$GITHUB_ENV"
           python3 - <<'PY'
           import os
@@ -253,7 +256,7 @@ jobs:
           if [[ "${APK_SIGNING_MODE:-persistent}" == temporary ]]; then
             badging=build/android/package-arm64-v8a/manifest.txt
             grep -F "package: name='ru.dvestolitsy.travel.villages'" "$badging"
-            grep -F "application-label:'Две столицы · Сёла'" "$badging"
+            grep -F "application-label:'Мировая игра с мега'" "$badging"
           fi
           sha256sum release/TwoCapitals-Android-arm64.apk
           stat -c 'APK_BYTES=%s' release/TwoCapitals-Android-arm64.apk
@@ -315,17 +318,17 @@ jobs:
           python3 patches/audit_apk_native.py
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs release/TwoCapitals-Android-arm64.apk | grep 'Signer #1 certificate SHA-256 digest'
           grep -n 'versionCode\|versionName' android/AndroidManifest.xml
-      - name: Name and checksum travel passport APK
+      - name: Name and checksum village demo APK
         run: |
           set -euo pipefail
-          cp release/TwoCapitals-Android-arm64.apk release/TwoCapitals-1.7.0-villages.31.apk
-          sha256sum release/TwoCapitals-1.7.0-villages.31.apk
-          stat -c 'CITY_TRAVEL_APK_BYTES=%s' release/TwoCapitals-1.7.0-villages.31.apk
+          cp release/TwoCapitals-Android-arm64.apk release/Mirovaya-igra-s-mega-1.7.0-villages.31.apk
+          sha256sum release/Mirovaya-igra-s-mega-1.7.0-villages.31.apk
+          stat -c 'CITY_TRAVEL_APK_BYTES=%s' release/Mirovaya-igra-s-mega-1.7.0-villages.31.apk
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: TwoCapitals-1.7.0-villages.31
+          name: Mirovaya-igra-s-mega-1.7.0-villages.31
           path: |
-            release/TwoCapitals-1.7.0-villages.31.apk
+            release/Mirovaya-igra-s-mega-1.7.0-villages.31.apk
             build-baseline.log
           if-no-files-found: warn
