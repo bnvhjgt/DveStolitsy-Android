@@ -1,4 +1,4 @@
-name: Мировая игра с мега • Карта и обновлённый интерфейс
+name: Мировая игра с мега • Разговоры
 on:
   push:
     paths:
@@ -227,7 +227,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 patches/configure_preview.py
-          sed -i 's/ru\.dvestolitsy\.travel\.passport/ru.dvestolitsy.travel.villages/g' android/AndroidManifest.xml android/build.py
+          sed -i 's/ru\.dvestolitsy\.travel\.passport/ru.dvestolitsy.travel.dialogs/g' android/AndroidManifest.xml android/build.py
           sed -i 's/Две столицы · Паспорт/Мировая игра с мега/' android/res/values/style.xml
           sed -i 's/1\.7\.0-preview"/1.7.0-villages.31"/' src/menus.cpp
           sed -i 's/ДВЕ СТОЛИЦЫ/МИРОВАЯ ИГРА С МЕГА/g; s/Две столицы/Мировая игра с мега/g' src/menus.cpp src/main.cpp src/news.cpp src/airticket.cpp src/permits.cpp src/daily.cpp
@@ -236,6 +236,9 @@ jobs:
           grep -F 'c.label("МИРОВАЯ ИГРА С МЕГА"' src/menus.cpp
           patch --batch -p1 < patches/preview32.diff
           patch --batch -p1 < patches/preview33.diff
+          patch --batch -p1 < patches/dialogues33.diff
+          g++ -std=c++17 -O2 -Isrc tests/dialog.cpp -o /tmp/dialog-check
+          /tmp/dialog-check
           echo "APK_SIGNING_MODE=temporary" >> "$GITHUB_ENV"
           python3 - <<'PY'
           import os
@@ -258,7 +261,7 @@ jobs:
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify release/TwoCapitals-Android-arm64.apk
           if [[ "${APK_SIGNING_MODE:-persistent}" == temporary ]]; then
             badging=build/android/package-arm64-v8a/manifest.txt
-            grep -F "package: name='ru.dvestolitsy.travel.villages'" "$badging"
+            grep -F "package: name='ru.dvestolitsy.travel.dialogs'" "$badging"
             grep -F "application-label:'Мировая игра с мега'" "$badging"
           fi
           sha256sum release/TwoCapitals-Android-arm64.apk
@@ -324,14 +327,14 @@ jobs:
       - name: Name and checksum village demo APK
         run: |
           set -euo pipefail
-          cp release/TwoCapitals-Android-arm64.apk release/Mirovaya-igra-s-mega-1.7.0-preview.33.apk
-          sha256sum release/Mirovaya-igra-s-mega-1.7.0-preview.33.apk
-          stat -c 'CITY_TRAVEL_APK_BYTES=%s' release/Mirovaya-igra-s-mega-1.7.0-preview.33.apk
+          cp release/TwoCapitals-Android-arm64.apk release/Mirovaya-Dialogues-1.7.0-preview.33.apk
+          sha256sum release/Mirovaya-Dialogues-1.7.0-preview.33.apk
+          stat -c 'CITY_TRAVEL_APK_BYTES=%s' release/Mirovaya-Dialogues-1.7.0-preview.33.apk
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Mirovaya-igra-s-mega-1.7.0-preview.33
+          name: Mirovaya-Dialogues-1.7.0-preview.33
           path: |
-            release/Mirovaya-igra-s-mega-1.7.0-preview.33.apk
+            release/Mirovaya-Dialogues-1.7.0-preview.33.apk
             build-baseline.log
           if-no-files-found: warn

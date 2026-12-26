@@ -1,0 +1,401 @@
+--- a/src/airhud.cpp
++++ b/src/airhud.cpp
+@@ -1,3 +1,4 @@
++#include "dialogue_view.hpp"
+ #include "style.hpp"
+ #ifdef DV_PHONE
+ namespace dv {
+@@ -68,6 +69,7 @@
+             button({right-155.,bottom-117.,155.,51.},t.model().seat(t.seat)+"  ·  Билет",AlbumIcon,[this]{air.passOpen=true;},GlassButton,15.);
+     }
+     if(flying || seated){
++        if(flying && !air.services && !air.passOpen && !air.hidden)talk33::bubble(*this,voices33::Transit,air.pair[0].id,"Пассажиры  •  "+t.number(),W()*.5,92,419);
+         const char* modes[]={"Снаружи","У окна","С места","Кабина","Сверху","В салоне"};
+         button({right-209.,bottom-52.,209.,52.},seated?"Камера":modes[t.view],CameraIcon,[this]{airView();},GlassButton,15.6);
+         if(flying){
+--- a/src/daily.cpp
++++ b/src/daily.cpp
+@@ -1,3 +1,5 @@
++#include "profiles.hpp"
++#include "dialogue_view.hpp"
+ #include "style.hpp"
+ #ifdef DV_PHONE
+ namespace dv {
+@@ -407,6 +409,7 @@
+             life.friendId=i;life.topic=(i*3+life.days)%12;life.answer=-1;life.chatReply.clear();
+         },i==l.friendId?TealButton:PlainButton,15);
+         int j=l.friendId,t=l.topic;
++        button({r-145,y+56,145,41},"Семья",HomeIcon,[]{profiles.show(Profiles::Dialog);talk33::speaker=voices33::Family;talk33::cursor=(talk33::cursor+voices33::step)%voices33::DIALOG_TOTAL;},TealButton,15);
+         txt(string(mates[j])+"  •  "+roles[j]+"  •  Дружба "+to_string(l.relations[j])+" / 100",77,16.4);
+         c.round({x,y+103,span-24,82},15,0xe1ece7);
+         string hello=l.imperial?(j%2?"Сударь, добрый день!":"Моё почтение!"):"Привет!";
+--- a/src/door.cpp
++++ b/src/door.cpp
+@@ -1,3 +1,4 @@
++#include "dialogue_view.hpp"
+ #ifdef DV_PHONE
+ #include "style.hpp"
+ #include <sstream>
+@@ -390,6 +391,7 @@
+     if(!seated)touchHud();
+     bool near=!seated && (h.foot-P{-3.21,4.37}).len2()<sqr(1.87);
+     bool service=h.foot.z<=-1.04;
++    if(service && !seated)talk33::bubble(*this,voices33::Shop,h.venue,"За стойкой  •  "+h.title,W()*.5,113,415);
+     bool leave=(h.foot-P{0.,5.63}).len()<1.22;
+     if(seated){
+         button({24,b-51.,161.,51.},"Встать",WalkIcon,[this]{roomAction(-2);},GoldButton);
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -1,4 +1,5 @@
+ #include "game.hpp"
++#include "dialogue_view.hpp"
+ #include "profiles.hpp"
+ #include <sstream>
+ #include <fstream>
+--- a/src/menus.cpp
++++ b/src/menus.cpp
+@@ -1,3 +1,4 @@
++#include "dialogue_view.hpp"
+ #include "style.hpp"
+ #include "profiles.hpp"
+ namespace dv {
+@@ -288,6 +289,7 @@
+     auto& p=profiles;auto& c=g.ui();
+     c.image(boxScreen(c),0,0,1,1);c.rect(boxScreen(c),Color(0x102242,133));
+     Rect b=panelSize(c,750,484);pane(c,b,25,Color(0xf0f6ff,239));
++    if(p.panel==S::Dialog){talk33::reader(g,b);return;}
+     const char* titles[]={"","Сохранения","Управление","Первые шаги","Выйти из игры?","Что нового","Сообщить о баге","Все места"};
+     g.header(b,titles[p.panel],p.error.empty()?fmt("1.7.0   /   33      •      Слот %d      •      Автосохранение",p.active):p.error,SaveIcon);
+     auto row=[&](int i,int j=0,int cols=1){
+@@ -297,6 +299,7 @@
+     auto line=[&](int i,string text){c.label(text,b.cx(),row(i).cy(),18,ink,true,Center,b.w-70);};
+     auto close=[] {profiles.show(S::Closed);};
+     if(p.panel==S::Apps){
++        g.button({b.r()-282,b.y+18,198,45},"Разговоры",AudioIcon,[]{profiles.show(S::Dialog);talk33::speaker=voices33::Street;},GoldButton,16);
+         auto item=[&](int i,const string& label,Icon ico,u32 hue,function<void()> fn){
+             double w=(b.w-36)/4;
+             Rect cell{b.x+18+i%4*w,b.y+87+i/4*126.,w,116};
+--- a/src/patrol.cpp
++++ b/src/patrol.cpp
+@@ -1,3 +1,4 @@
++#include "dialogue_view.hpp"
+ #ifdef DV_PHONE
+ #include "desktop_style.hpp"
+ namespace dv{
+@@ -197,6 +198,7 @@
+     bool id=overseas?diary.valid(life.days):bool(life.docs&IDCard);
+     bool pass=overseas?diary.permits[diary.here].legal(life.days):!n.traffic || bool(life.docs&Driver);
+     Rect a{W()*.443,(H()-514)*.5,W()*.557-23.,514.};
++    talk33::bubble(*this,voices33::Patrol,n.limit,"Инспектор  •  После смены",W()*.22,H()-172,372);
+     pane(c,a,22,0x0b2937);
+     double x=a.x+22.,y=a.y+24,w=a.w-44.;
+     c.label(n.traffic?"Дорожный патруль":"Городской патруль",x,y+15.,23.7,milk,true,Left,w-63);
+--- a/src/social.cpp
++++ b/src/social.cpp
+@@ -1,3 +1,4 @@
++#include "dialogue_view.hpp"
+ #include "style.hpp"
+ #ifdef DV_PHONE
+ namespace dv {
+@@ -188,8 +189,10 @@
+ void Game::chatHud(){
+     if(!folk.found || !opt.crowds || road.active || life.boat || view==Bird || fastFree)return;
+     bool aboard=ride.active();
++    if(aboard && noticeTime<=0 && !opt.stats)talk33::bubble(*this,voices33::Transit,folk.pair[0].id,folk.pair[0].name()+"  •  "+folk.pair[1].name(),W()*.5,89,428);
+     if(aboard && view!=Passenger)return;
+     double d=99;int who=0;
++    bool shown=false;
+     for(int k=0;k<2;k++){
+         auto v=folk.point[k];
+         double q=(v-pos).len();
+@@ -198,6 +201,10 @@
+             P at;
+             if(!engine.camera.project({v,folk.pair[k].eyes()+.417},at,W(),H()) || at.z<89 || at.z>H()-233)continue;
+             if(at.x<178 || at.x>W()-258)continue;
++            if(!shown && at.z>205 && !opt.stats && !marked){
++                P tip{at.x,at.z-13};
++                talk33::bubble(*this,voices33::Street,folk.pair[k].id,folk.pair[k].name(),at.x,at.z-31,376,&tip);shown=true;
++            }
+             Rect hit{at.x-25,at.z-20,50,57};
+             ui().round({at.x-16,at.z-12,32,23},9,Color(0x0c303a,203));
+             for(int i=-1;i<=1;i++)ui().disk({at.x+7*i,at.z},2.05,k==who?gold:milk,10);
+--- a/src/dialogue33.hpp
++++ b/src/dialogue33.hpp
+@@ -0,0 +1,102 @@
++#pragma once
++#include <cstdint>
++#include <string>
++#include <array>
++#include <numeric>
++namespace voices33 {
++using std::string;
++inline constexpr const char* places[]={
++"На набережной","У старого моста","На вокзальной площади","В парке","У театра",
++"Во дворе","У фонтана","Перед музеем","На трамвайной остановке","На рынке",
++"У булочной","В переулке","В сквере","Под аркой","На бульваре",
++"На смотровой площадке","У причала","На пешеходной улице","Под часами","В саду",
++"У памятника","На террасе кафе","В старом квартале","У книжной лавки","Возле цирка",
++"У входа в метро","На аллее","У школы","У консерватории","Перед ратушей",
++"Возле библиотеки","На пристани","На перроне","У почты","На главной площади"};
++inline constexpr const char* leads[]={
++"я люблю","мне нравится","хочется","так приятно","здорово",
++"я обожаю","мне хочется","приятно","можно","интересно",
++"я предпочитаю","всегда приятно","здорово было бы","мне по душе","мне особенно нравится",
++"нам нравится","мы любим","мы с другом любим","мы с сестрой любим","я иногда пробую",
++"мне по нраву","было бы славно","стоит попробовать","советую","я стараюсь",
++"у меня получается","так хорошо","мне порой хочется","нам с друзьями нравится","у нас принято",
++"я с детства люблю","я предлагаю","я собираюсь","мы решили","мне советовали",
++"можно попробовать","хорошо бы","мне легче всего","порой полезно","мы с братом любим"};
++inline constexpr const char* ideas[]={
++"слушать город","разглядывать облака","рисовать прохожих","ловить отражения","делать наброски",
++"фотографировать небо","наблюдать за людьми","придумывать истории","сочинять стихи","записывать мысли",
++"слушать музыку","пить чай из термоса","смотреть по сторонам","вспоминать детство","мечтать о море",
++"строить планы","искать новые ракурсы","читать рассказы","писать открытки","звонить друзьям",
++"выбирать маршрут","снимать короткие ролики","читать письма","пробовать местную выпечку","думать о путешествиях",
++"слушать уличные звуки","запоминать лица","искать знакомые силуэты","делать фото на память","наблюдать за птицами",
++"разгадывать кроссворды","писать путевые заметки","наблюдать за светом","искать детали для рисунка","читать стихи",
++"сочинять мелодии","фотографировать тени","придумывать загадки","вспоминать старые песни","учить новые слова",
++"рисовать в блокноте","перечитывать любимые книги","придумывать названия для картин","листать старые фотографии","встречать друзей"};
++inline constexpr const char* details[]={
++"на рассвете","после дождя","перед закатом","в тихие часы","по воскресеньям",
++"в начале осени","по утрам","после работы","в выходные","в обеденный перерыв",
++"на каникулах","после обеда","в тёплые дни","по вечерам","перед поездкой",
++"ранним летом","в солнечную погоду","по дороге домой","в конце недели","в свободную минуту",
++"без спешки","в мае","в хорошую погоду","во время прогулки","после завтрака",
++"по субботам","в конце лета","в дни фестиваля","между делами","весной"};
++struct Exchange{const char *question,*reply;};
++inline constexpr Exchange ends[]={
++{"А вы?","Я больше люблю гулять у воды."},{"Заглянем туда?","Давайте после обеда."},{"Вы там бывали?","Да, ещё в детстве."},
++{"Знаете это место?","Помню каждый поворот."},{"Пойдём вместе?","С удовольствием!"},{"Вам такое нравится?","Да, особенно весной."},
++{"А где отдыхаете вы?","Мне нравится старый парк."},{"Составите компанию?","Конечно, только давайте не спешить."},
++{"Хотите, покажу дорогу?","Да, я здесь впервые."},{"У вас есть любимое место?","Есть, у самой реки."},
++{"А как вы проводите выходные?","Часто выбираюсь за город."},{"А вы что посоветуете?","Попробуйте прогуляться по центру."},
++{"Может, сходим завтра?","Давайте встретимся в полдень."},{"Вам знаком этот район?","Немного, я здесь работаю."},
++{"Зайдём по пути?","Если успеем до ужина."},{"Часто там бываете?","Почти каждую неделю."},
++{"Когда вам удобно?","После шести у меня есть время."},{"Угадаете почему?","Наверное, там легко забыть о времени."},
++{"Встретимся там?","Давайте, я возьму термос."},{"А вы куда сейчас?","Хочу успеть на прогулку."},
++{"Показать вам это место?","Да, отметьте его на карте."},{"У вас есть минутка?","Да, расскажите ещё."},
++{"Может, пройдёмся?","Почему бы и нет?"},{"А вам куда больше нравится ходить?","Я люблю тихие улицы."},
++{"А что вам запомнилось?","Вечерний свет и голоса людей."}};
++inline constexpr const char* greetings[][4]={
++{"Привет!","Здравствуйте!","Вот так встреча!","Хорошо здесь!"},
++{"Моё почтение!","Моё уважение!","Какая встреча!","Благостная пора!"}};
++inline constexpr const char* bye[][4]={
++{"Пока!","До свидания!","До встречи!","Счастливого пути!"},
++{"Всего доброго!","Честь имею!","До скорой встречи!","Доброго пути!"}};
++constexpr uint32_t DIALOG_TOTAL=std::size(places)*std::size(leads)*std::size(ideas)*std::size(details)*std::size(ends)*4;
++static_assert(DIALOG_TOTAL==189000000);
++constexpr uint32_t step=7919893;
++static_assert(std::gcd(step,DIALOG_TOTAL)==1);
++struct Text {string line,response,closing;};
++inline Text generate(uint32_t id,bool imperial){
++    auto take=[&](unsigned n){auto k=id%n;id/=n;return k;};
++    int style=take(4),end=take(25),detail=take(30),idea=take(45),lead=take(40),place=take(35);
++    string greeting=greetings[imperial][style];
++    string core=string(places[place])+" "+leads[lead]+" "+ideas[idea]+" "+details[detail]+".";
++    string line;
++    if(style==0)line=greeting+" "+core+" "+ends[end].question;
++    if(style==1)line=greeting+" Позвольте поделиться. "+core+" "+ends[end].question;
++    if(style==2)line=greeting+" Представляете? "+core+" "+ends[end].question;
++    if(style==3)line=greeting+" Знаете, о чём я думаю? "+core+" "+ends[end].question;
++    return {line,ends[end].reply,bye[imperial][style]};
++}
++enum Role{Street,Transit,Shop,Patrol,Family};
++struct Context{string city,vehicle;int sky,hour,mood;bool imperial;};
++inline string scene(const Context& c,int role,int variant){
++    struct Form{const char *name,*at,*from,*to;};
++    static constexpr Form forms[]={
++      {"Москва","в Москве","из Москвы","в Москву"},{"Санкт-Петербург","в Петербурге","из Петербурга","в Петербург"},
++      {"Петербург","в Петербурге","из Петербурга","в Петербург"},{"Тверь","в Твери","из Твери","в Тверь"},
++      {"Казань","в Казани","из Казани","в Казань"},{"Торжок","в Торжке","из Торжка","в Торжок"},
++      {"Клин","в Клину","из Клина","в Клин"},{"Великий Новгород","в Великом Новгороде","из Великого Новгорода","в Великий Новгород"},
++      {"Вышний Волочёк","в Вышнем Волочке","из Вышнего Волочка","в Вышний Волочёк"},
++      {"Бологое","в Бологом","из Бологого","в Бологое"},{"Валдай","на Валдае","с Валдая","на Валдай"},
++      {"Сочи","в Сочи","из Сочи","в Сочи"},{"Париж","в Париже","из Парижа","в Париж"}};
++    string city=c.city.empty()?"Город":c.city;
++    string where=city;
++    for(auto f:forms)if(city==f.name){
++        where=variant%3==0?string("Сейчас ")+f.at:variant%3==1?string("Привет ")+f.from:string("Загляните ")+f.to;
++        break;
++    }
++    const char* sky[]={"ясно","облачно","моросит дождь","идёт снег","туман"};
++    string part=c.hour<5||c.hour>=22?"ночь":c.hour<12?"утро":c.hour<17?"день":"вечер";
++    string intro=role==Transit?c.vehicle:role==Shop?"У прилавка":role==Patrol?"На дежурстве":role==Family?"Весточка из дома":c.mood==0?"Тихий разговор":c.mood==2?"Отличное настроение":"На прогулке";
++    return intro+"   ·   "+where+"   ·   "+part+", "+sky[c.sky>=0&&c.sky<5?c.sky:0];
++}
++}
+--- a/src/dialogue_view.hpp
++++ b/src/dialogue_view.hpp
+@@ -0,0 +1,106 @@
++#pragma once
++#ifdef DV_PHONE
++#include "style.hpp"
++#include "dialogue33.hpp"
++namespace dv::talk33 {
++using namespace voices33;
++inline uint32_t cursor=0;
++inline int speaker=Street;
++inline Context context(Game& g){
++    int h=int(g.localHour());
++    const char* mode[]={"Автобус","Электричка","Экспресс","Метро","Трамвай"};
++    return {g.currentCity,g.air.trip.active()?"Самолёт":g.ride.active()?mode[g.guide.routes[g.ride.line].type]:g.life.boat?"На реке":"В пути",
++        g.life.sky(h),h,g.life.joy<35?0:g.life.joy>70?2:1,g.life.imperial};
++}
++struct Card {
++    string city,vehicle,caption,reply,farewell;
++    uint32_t key=UINT32_MAX;int width=0,contextKey=-1;
++    vector<string> rows;
++};
++inline Card cards[6];
++inline const char* roleName(int role){
++    const char* names[]={"Прохожий","Попутчики","Продавец","Инспектор","Семья"};
++    return names[role];
++}
++inline Card& prepare(Game& g,int role,uint32_t id,int width,bool big=false){
++    auto& buf=cards[big?5:role];
++    auto c=context(g);
++    uint32_t key=id*2+c.imperial;
++    int state=role+5*(c.hour+24*(c.sky+6*c.mood));
++    if(buf.key==key&&buf.contextKey==state&&buf.width==width&&buf.city==c.city&&buf.vehicle==c.vehicle)return buf;
++    buf.key=key;buf.contextKey=state;buf.width=width;buf.city=c.city;buf.vehicle=c.vehicle;
++    auto t=generate(id,c.imperial);
++    if(role==Family){
++        const char* family[]={"Привет из дома!","Пишу из дома!","Привет от всех!","Скучаю!"};
++        t.line.replace(0,t.line.find('!')+1,family[id%4]);
++        t.farewell="Обнимаю!";
++    }
++    if(role==Shop){t.line.replace(0,t.line.find('!')+1,"Заходите!");}
++    if(role==Patrol){t.line.replace(0,t.line.find('!')+1,"Будьте внимательны на дороге!");}
++    buf.caption=scene(c,role,id%3);buf.farewell=t.closing;
++    buf.reply=t.response;
++    buf.rows.clear();
++    string line;
++    for(size_t pos=0;pos<t.line.size();){
++        size_t end=t.line.find(' ',pos);
++        string word=t.line.substr(pos,end-pos);
++        auto next=line.empty()?word:line+" "+word;
++        if(!line.empty()&&g.ui().measure(next,big?19.:15.,true)>width-34){buf.rows.push_back(line);line=word;}
++        else line=next;
++        if(end==string::npos)break;
++        pos=end+1;
++    }
++    buf.rows.push_back(line);return buf;
++}
++inline uint32_t ambient(Game& g,int role,uint32_t person){
++    auto c=context(g);
++    uint32_t s=person+role*9149u+uint32_t(g.real/14.)*1097u+g.life.days*727u+c.sky*333u+c.hour*73u+c.mood*17u;
++    for(unsigned char ch:c.city)s=s*33u+ch;
++    for(unsigned char ch:c.vehicle)s=s*33u+ch;
++    return hash32(s)%DIALOG_TOTAL;
++}
++inline void bubble(Game& g,int role,uint32_t who,const string& name,double x,double y,int w,P* tip=nullptr){
++    if(!g.speech.chat || !g.speech.captions)return;
++    auto& c=g.ui();auto& b=prepare(g,role,ambient(g,role,who),w);
++    bool pair=role==Transit;
++    double h=44.+b.rows.size()*19.+(pair?25:0);
++    double left=clamp(x-w*.5,12.,g.W()-w-12.);
++    Rect r{left,tip?max(85.,y-h):y,double(w),h};
++    if(tip){
++        double fx=clamp(tip->x,left+23,r.r()-23);
++        c.triangle({fx-10,r.b()-1},{fx+10,r.b()-1},*tip,Color(0x0c1d34,224));
++    }
++    c.round(r,19,Color(0x0c1d34,232));c.border(r.pad(.6),18,1,Color(0xffffff,86));
++    c.label(name,r.x+15,r.y+17,14.5,gold,true,Left,w-162);
++    auto tail=b.caption.rfind("   ·   ");
++    if(tail!=string::npos)c.label(b.caption.substr(tail+8),r.r()-15,r.y+17,12.6,muted,true,Right,133);
++    double yy=r.y+40;
++    for(auto& row:b.rows){c.label(row,r.x+15,yy,15.,milk,true,Left,w-30);yy+=19;}
++    if(pair)c.label("— "+b.reply,r.x+15,yy+3,14.6,Color(0x9cedda),true,Left,w-30);
++}
++inline void reader(Game& g,Rect b){
++    auto& c=g.ui();auto& data=prepare(g,speaker,cursor,int(b.w-52),true);
++    g.header(b,speaker==Family?"Семейный чат":"Разговоры",data.caption,AudioIcon);
++    double x=b.x+26,w=b.w-52;
++    const char* who[]={"Прохожий","Пассажир","Продавец","Инспектор","Мама"};
++    const char* response[]={"Вы","Попутчик","Покупатель","Пешеход","Вы"};
++    Rect msg{x,b.y+97,w,148};
++    c.round(msg,21,ink);c.label(who[speaker],x+18,msg.y+24,16,gold,true);
++    double y=msg.y+54;
++    for(auto& row:data.rows){c.label(row,x+18,y,19,milk,true,Left,w-34);y+=23;}
++    Rect second{x+78,b.y+255,w-78,58};
++    c.round(second,22,teal);
++    c.label(string(response[speaker])+"   •   "+data.reply,second.cx(),second.cy(),16,milk,true,Center,second.w-28);
++    c.label(data.farewell,x+10,b.y+339,16,sea,true);
++    c.label(fmt("%u  /  189 000 000",cursor+1),x+w,b.y+339,14,faint,true,Right);
++    for(int i=0;i<5;++i)g.button({x+i*(w+6)/5,b.y+366,(w+6)/5-6,40},roleName(i),NoIcon,[i]{
++        speaker=i;cursor=(cursor+step)%DIALOG_TOTAL;
++    },speaker==i?ChosenButton:PlainButton,14);
++    g.button({x,b.y+417,150,46},"Назад",BackIcon,[]{cursor=(cursor+DIALOG_TOTAL-step)%DIALOG_TOTAL;},PlainButton);
++    g.button({x+162,b.y+417,w-390,46},"Сменить место",MapIcon,[]{
++        cursor=(cursor+DIALOG_TOTAL/35)%DIALOG_TOTAL;
++    },PlainButton);
++    g.button({x+w-216,b.y+417,216,46},"Ещё разговор",NextIcon,[]{cursor=(cursor+step)%DIALOG_TOTAL;},GoldButton,16);
++}
++}
++#endif
+--- a/src/profiles.hpp
++++ b/src/profiles.hpp
+@@ -5,7 +5,7 @@
+ #include <sstream>
+ namespace dv {
+ struct Profiles {
+-    enum Panel {Closed,Slots,Controls,Intro,Exit,News,Report,Apps};
++    enum Panel {Closed,Slots,Controls,Intro,Exit,News,Report,Apps,Dialog};
+     Panel panel=Closed;
+     string root,error;
+     int layers=31,mini=1;bool layerMenu=false;
+--- a/src/qa32.inc
++++ b/src/qa32.inc
+@@ -19,7 +19,9 @@
+         check(g.page==TitlePage&&!g.hasSave,"new profile");
+         shot("title.ppm");
+         tap(x+230,g.H()-110);check(profiles.panel==S::Apps,"all places launcher");
+-        shot("apps.ppm");g.back();
++        shot("apps.ppm");tap(x+190,y-202);check(profiles.panel==S::Dialog,"open conversations");
++        shot("reader.ppm");tap(x+218,y+195);check(talk33::cursor==voices33::step,"next unique line");
++        tap(x-260,y+195);check(talk33::cursor==0,"reverse line");g.back();
+         g.openMap(false);tap(g.W()-44,262);
+         check(profiles.layerMenu,"map layer panel");
+         tap(g.W()-200,146);check(profiles.layers==30,"disable road layer");
+@@ -65,6 +67,8 @@
+         printf("FPS %.2f %dx%d Economy, crowds off, 60 rendered frames\n",fps,width,height);
+         shot("walk.ppm");
+         g.autosave=16.98;g.tick(.1);check(g.infoSaved&&g.autosave<1,"auto save threshold");
++        g.openLife(Talk);tap(g.W()-125,y-102);check(profiles.panel==S::Dialog && talk33::speaker==voices33::Family,"family messages");
++        shot("familyQA.ppm");g.back();g.open(PlayPage);
+         g.open(PausePage);check(g.page==PausePage,"pause");
+         g.open(TitlePage);g.life.pocket=123456;
+         check(g.saveState(),"manual save");
+--- a/tests/dialog.cpp
++++ b/tests/dialog.cpp
+@@ -0,0 +1,30 @@
++#include "dialogue33.hpp"
++#include <set>
++#include <cassert>
++#include <iostream>
++using namespace voices33;
++int main(){
++    std::set<string> stems,questions,style,locations;
++    for(auto p:places){
++        for(auto q:places)if(p!=q)assert((string(p)+" ").find(string(q)+" ")!=0);
++        assert(locations.insert(p).second);
++    }
++    for(auto v:leads)for(auto t:ideas)for(auto d:details){
++        string stem=string(v)+" "+t+" "+d;
++        assert(stem.find('.')==string::npos&&stems.insert(stem).second);
++    }
++    for(auto& e:ends)assert(questions.insert(e.question).second);
++    for(auto s:greetings[0])assert(style.insert(s).second);
++    assert(style.size()==4&&locations.size()==35&&questions.size()==25&&stems.size()==54000);
++    assert(locations.size()*stems.size()*questions.size()*style.size()==DIALOG_TOTAL);
++    for(auto s:greetings[1])assert(style.insert(s).second);
++    assert(std::gcd(step,DIALOG_TOTAL)==1);
++    std::cout<<"PASS 35 disjoint locations, 54000 distinct stems, 25 endings, 4 greetings per era. DIALOG_TOTAL="<<DIALOG_TOTAL<<"\n";
++    for(uint32_t i=0;i<100000;++i){
++        uint32_t id=(uint64_t(i)*step)%DIALOG_TOTAL;
++        auto s=generate(id,false);
++        assert(!s.response.empty()&&!s.closing.empty());
++        if(i<12)std::cout<<id<<" "<<s.line<<"\n";
++    }
++    std::cout<<"PASS 100000 generated samples, 1 full-cycle increment\n";
++}
