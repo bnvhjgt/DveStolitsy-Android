@@ -262,7 +262,7 @@
 +    if(role==Family){
 +        const char* family[]={"Привет из дома!","Пишу из дома!","Привет от всех!","Скучаю!"};
 +        t.line.replace(0,t.line.find('!')+1,family[id%4]);
-+        t.farewell="Обнимаю!";
++        t.closing="Обнимаю!";
 +    }
 +    if(role==Shop){t.line.replace(0,t.line.find('!')+1,"Заходите!");}
 +    if(role==Patrol){t.line.replace(0,t.line.find('!')+1,"Будьте внимательны на дороге!");}
