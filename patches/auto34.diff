@@ -1,0 +1,651 @@
+--- a/src/cars.cpp
++++ b/src/cars.cpp
+@@ -1,3 +1,4 @@
++#include "auto34.hpp"
+ #include "fleet.hpp"
+ #include "citizen.hpp"
+ #ifdef DV_PHONE
+@@ -312,6 +313,7 @@
+         const double wide=(truck?w*.913:w)-.054;
+         Color dark(0x22262c,12),vinyl(0x34373a,12),facing(0x181d22,12);
+         Color leather(model==Volga?0x93502f:model==Six?0x85573e:utility?0x4b514a:modern?0x3b424c:0x535258,12);
++        if(variant>=0){leather=swatch(finish/5%10,12);vinyl=swatch(5+finish%5,12);}
+         Color seam=leather.times(1.33),wood(classic?0x7a4029:utility?0x615f52:0x575c61,12);
+         Color lit(modern?0x9ce0ff:utility?0xe2e2c2:0xffe9c5,11);
+         const double mid=(cab.tail+cab.base)*.5,len=cab.base-cab.tail;
+@@ -582,10 +584,36 @@
+             }
+         }
+     }
++    int variant=-1,finish=0;
++    static Color swatch(int n,int mat=0){
++        constexpr u32 colors[]={0xc58b50,0x912533,0x345875,0x256459,0xc3b597,0x393d44,0x82553d,0x593d66,0xb25e2a,0x707d89,0x247c95,0x949039,0xe5b723,0x702943,0x27334a};
++        return Color(colors[n],mat);
++    }
++    void kit(){
++        double z=(cab.back+cab.front)*.5,len=(cab.front-cab.back)*.91,x=w*.54;
++        int type=variant%36/6;
++        auto accent=swatch(finish/500);
++        for(int s:{-1,1}){
++            box(s*(truck?w*.913:w),sill+.103,0,.044,.048+.009*(finish/50%10),1.17,accent);
++            if(!type)continue;
++            for(int t:{-1,1})box(s*x,h+.016,z+t*len*.39,.076,.084,.118,black);
++            box(s*x,h+.068,z,.062,.054,len,accent);
++            if(type>=2)box(0,h+.11,z+s*len*.31,x*2+.17,.043,.064,steel);
++            if(type==3)box(s*x,h+.191,z,.042,.13,len,black);
++            if(type==4)box(.25*s,h+.208,z,.488,.141,.203,Color(s>0?0xf42921:0x277cff,s>0?18:19));
++        }
++        if(type==3)for(int j=-3;j<=3;j++)box(0,h+.15,z+len*j/7.,2*x,.037,.08,accent);
++        if(type==4)box(0,h+.132,z,1.04,.052,.22,black);
++        if(type==5){
++            cushion({0,h+.224,z},.862,.183,len+.14,.068,black);
++            cushion({0,h+.344,z},.84,.147,len+.1,.064,accent);
++        }
++    }
+     void number(int face,double offset,double y,double x=0.){
+         double z=offset+.009*face;
+         front(x,y,z,.541,.128,rubber);
+-        front(x,y,z+.003*face,.521,.108,white);
++        bool royal=variant>=0 && autos.imperial;
++        front(x,y,z+.003*face,.521,.108,royal?Color(0xf1c565,0):white);
+         if(q<2)return;
+         static constexpr const char* codes[]={"A 216 HA","K 024 AC","M 212 HK","T 469 AT","B 855 PT","X 330 MT"};
+         const char* nums=model==Volga || model==Hunter?"78":"77";
+@@ -611,7 +639,8 @@
+                 }
+             }
+         };
+-        auto code=codes[model];double u=-.226;
++        string code=variant<0?codes[model]:fmt(royal?"P %03d AT":"M %03d KA",variant%36+1);
++        string region=variant<0?nums:fmt("%02d",variant/36);nums=region.c_str();double u=-.226;
+         for(int j=0;j<8;++j){
+             char c=code[j];if(c==' '){u+=.011;continue;}
+             bool numeral=c>='0' && c<='9';
+@@ -619,8 +648,8 @@
+         }
+         front(x-.147*face,y,z+.005*face,.005,.107,black);
+         write(nums[0],.178,y+.014,.011);write(nums[1],.224,y+.014,.011);
+-        front(x-.213*face,y-.028,z+.006*face,.075,.011,0x23569a);
+-        front(x-.213*face,y-.039,z+.006*face,.075,.011,red);
++        front(x-.213*face,y-.028,z+.006*face,.075,.011,royal?0x161719:0x23569a);
++        front(x-.213*face,y-.039,z+.006*face,.075,.011,royal?Color(0xe7bd56,0):red);
+     }
+     void lamps(){
+         double head=nose()+.016,back=truck?-d+.029:rear-.014;
+@@ -784,7 +813,7 @@
+             }
+         }
+     }
+-    void produce(){shell();cabin();if(q==2)cockpit();platform();lamps();}
++    void produce(){shell();cabin();if(q==2)cockpit();platform();lamps();if(variant>=0)kit();}
+ };
+ }
+ Cockpit cockpitPose(int model){
+@@ -794,6 +823,10 @@
+     double y=cab.belt+clamp((shape.height-cab.belt-.069)*.596,.287,.43);
+     return {{x,y,z},{x,y-.226,z+.488},{x+.079,y-.193,z+.726}};
+ }
++int autoMesh(Mesh& out,int model){
++    MotorBuilder b(out,model,2);b.variant=autos.id;b.finish=autos.trim;b.produce();
++    return int(stable_partition(out.v.begin(),out.v.end(),[](const Vertex& v){return v.c.a!=2;})-out.v.begin());
++}
+ int buildMotor(Mesh& out,int model,int quality){
+     MotorBuilder factory(out,clamp(model,0,int(CarCount)-1),quality);
+     factory.produce();
+--- a/src/game.cpp
++++ b/src/game.cpp
+@@ -1,3 +1,4 @@
++#include "auto34.hpp"
+ #include "game.hpp"
+ #include "profiles.hpp"
+ #include <sstream>
+@@ -16,6 +17,9 @@
+ });
+ #endif
+ void Game::init(SDL_Window* w,const string& dir,bool readSave){
++#ifdef DV_PHONE
++    autos.reset();
++#endif
+     window=w;dataPath=dir;
+     guide.load(dir);
+     engine.init(dir);
+@@ -66,7 +70,7 @@
+     if(started)saveState();
+     sound.stop();scene.clear();
+ #ifdef DV_PHONE
+-    motors.release();coach.release();air.release();hall.release();
++    autos.mesh.release();motors.release();coach.release();air.release();hall.release();
+ #endif
+     engine.release();
+ }
+@@ -148,6 +152,7 @@
+     opt=config;
+ #ifdef DV_PHONE
+     profiles.decode(data);
++    autos.read(data);
+     for(int i=0;i<3;i++){
+         auto start=data.find(fmt("\nPIN33_%d ",i));P pin;
+         profiles.pinned[i]=false;
+@@ -188,6 +193,7 @@
+         double speed=0.,length=0.,clock=0.;
+         if(input>>type>>paint>>active>>speed>>length>>clock && type>=0&&type<int(CarCount)&&paint>=0&&paint<=7
+            && speed>=0&&speed<=33. && length>=0 && length<=1e11 && clock>=0 && clock<1e12){
++            if(autos.id>=0 && autos.id%6!=type)autos.id=-1;
+             garage.model=type;garage.paint=paint;garage.trip=active && wasStarted && runningRoad && line<0;
+             garage.speed=speed;garage.odometer=length;garage.carsTime=clock;
+             if((life.owned&512)!=0){life.owned|=garage.asset();life.owned&=~512;}
+@@ -308,7 +314,8 @@
+     if(ride.active())
+         out<<"SEAT "<<coach.place<<" "<<coach.z<<" "<<mirror<<" "<<ride.travelClass<<"\n";
+     // Looking at another car must never replace the one being driven when Android suspends the activity.
+-    bool inPreview=page==GaragePage && garage.entered>=0 && garage.model!=garage.entered;
++    bool inPreview=page==GaragePage && garage.entered>=0 && (garage.model!=garage.entered || autos.prior!=autos.id);
++    autos.save(out,inPreview);
+     out<<"CAR "<<(inPreview?garage.entered:garage.model)<<" "<<(inPreview?garage.oldPaint:garage.paint)<<" "<<inCar()<<" "<<garage.speed<<" "
+        <<garage.odometer<<" "<<garage.carsTime<<"\n";
+ #endif
+@@ -424,8 +431,9 @@
+     if(page==SetupPage || page==HelpPage || page==CreditsPage || page==GaragePage){
+ #ifdef DV_PHONE
+         if(page==GaragePage){
++            if(autos.menu){autos.menu=0;return;}
+             if(garage.prompt){garage.prompt=0;return;}
+-            if(garage.entered>=0 && garage.entered!=garage.model){garage.model=garage.entered;garage.paint=garage.oldPaint;}
++            if(garage.entered>=0 && (garage.entered!=garage.model || autos.prior!=autos.id)){autos.id=autos.prior;autos.trim=autos.priorTrim;garage.model=garage.entered;garage.paint=garage.oldPaint;}
+             scene.ready=false;
+         }
+ #endif
+--- a/src/garage.cpp
++++ b/src/garage.cpp
+@@ -1,3 +1,4 @@
++#include "auto34.hpp"
+ #include "style.hpp"
+ #ifdef DV_PHONE
+ namespace dv {
+@@ -8,12 +9,74 @@
+     }
+     garage.entered=(inCar() || life.boat==5)?garage.model:-1;
+     garage.oldPaint=garage.paint;
++    autos.menu=0;autos.prior=autos.id;autos.priorTrim=autos.trim;
+     garage.prompt=0;garage.messageUntil=0.;
+     garage.angle=.77;garage.elevation=.134;garage.scale=1.;garage.autoSpin=false;
+     open(GaragePage);
+ }
+ void Game::garageScreen(){
+     auto& c=ui();double width=W(),height=H();
++    auto& a=autos;
++    if(a.menu==1){
++        c.rect({0,0,width,height},Color(0x061b28,240));
++        button({24,17,155,47},"К машине",BackIcon,[]{autos.menu=0;},GlassButton);
++        button({width-220,17,196,47},a.mine?"Все марки":"Мой гараж",CarIcon,[]{
++            autos.mine=!autos.mine;autos.page=0;for(int& f:autos.filter)f=-1;
++        },a.mine?GoldButton:TealButton);
++        const char* prices[]={"До 200 тыс.","200–499 тыс.","500–999 тыс.","От 1 млн"};
++        string names[]={"Марка","Кузов","Класс","Цена"};
++        double w=(width-40)/4;
++        for(int k=0;k<4;k++){
++            double x=24+k*w;int i=a.filter[k];
++            if(i>=0)names[k]=k==0?a.brand(i):k==1?a.body(i):k==2?fleet[i].type:prices[i];
++            auto cycle=[k](int d){
++                int n[]={100,36,6,4};int& f=autos.filter[k];
++                f=(f+1+d+n[k]+1)%(n[k]+1)-1;autos.page=0;
++            };
++            button({x,78,42,46},"",BackIcon,[cycle]{cycle(-1);},GlassButton);
++            button({x+44,78,w-96,46},names[k],NoIcon,[k]{autos.filter[k]=-1;autos.page=0;},i>=0?TealButton:GlassButton,14);
++            button({x+w-50,78,42,46},"",ArrowIcon,[cycle]{cycle(1);},GlassButton);
++        }
++        int result[3600],n=0;
++        for(int i=0;i<a.count;i++)if(a.match(i))result[n++]=i;
++        a.page=min(a.page,max(0,(n-1)/6));
++        c.label(fmt("%s  /  %d",a.mine?"Мой гараж":"Автосалон",n),width*.5,40,22,milk,true,Center);
++        double dy=(height-218)/6;
++        for(int j=0;j<6 && a.page*6+j<n;j++){
++            int i=result[a.page*6+j];double y=139+j*dy;
++            Rect r{24,y,width-48,dy-5};
++            c.round(r,12,Color(i==a.id?0x176763:j%2?0x123547:0x183e50));
++            c.label(a.brand(i/36),43,r.cy(),17,milk,true);
++            c.label(a.body(i%36),width*.29,r.cy(),16,muted,true);
++            c.label(fleet[i%6].type,width*.53,r.cy(),15,milk,false,Left,width*.2);
++            c.label(a.owned.count(i)?"В гараже":life.rub(a.price(i)),width-68,r.cy(),16,lemon,true,Right);
++            icon(ArrowIcon,{width-46,r.cy()},18,milk,2);
++            action(r,[this,i]{autos.select(i,garage);});
++        }
++        if(!n)c.label("Нет машин. Сними фильтры или выбери все марки.",width*.5,height*.5,17,milk,true,Center);
++        int pages=max(1,(n+5)/6);
++        button({24,height-65,161,46},"Назад",BackIcon,[pages]{autos.page=(autos.page+pages-1)%pages;},GlassButton);
++        c.label(fmt("%d / %d    •    Нажми на фильтр для сброса",a.page+1,pages),width*.5,height-42,15,muted,true,Center);
++        button({width-185,height-65,161,46},"Далее",ArrowIcon,[pages]{autos.page=(autos.page+1)%pages;},TealButton);
++        return;
++    }
++    if(a.menu==2){
++        pane(c,{16,height-138,width-32,119},18,Color(0x092839,246));
++        const char* names[]={"Пороги · цвет","Пороги · высота","Кожа сидений","Панель"};
++        int values[]={a.trim/500,a.trim/50%10,a.trim/5%10,a.trim%5};
++        double w=(width-205)/4;
++        for(int k=0;k<4;k++){
++            double x=28+k*w;
++            c.label(names[k],x+w*.5,height-109,15,muted,true,Center);
++            button({x,height-88,48,48},"",BackIcon,[k]{autos.tune(k,-1);},GlassButton);
++            c.label(fmt("%02d",values[k]+1),x+w*.5,height-64,20,milk,true,Center);
++            button({x+w-51,height-88,48,48},"",ArrowIcon,[k]{autos.tune(k,1);},GlassButton);
++        }
++        button({width-158,height-105,126,61},"Готово",CheckIcon,[this]{autos.menu=0;saveState();},GoldButton);
++        return;
++    }
++    button({width*.5-96,21,192,51},"Каталог",CarIcon,[]{autos.menu=1;},TealButton,17);
++    if(a.id>=0)button({width*.5-87,height-198,174,51},"Тюнинг",SwapIcon,[]{autos.menu=2;},GlassButton);
+     auto& car=fleet[garage.model];
+     c.gradient({0,0,width,113},Color(0x082332,135),Color(0x082332,0));
+     c.gradient({0,height-170,width,170},Color(0x071d2e,0),Color(0x071d2e,177));
+@@ -30,6 +93,7 @@
+     Rect dock{(width-bw)*.5,height-135,bw,104.};
+     pane(c,dock,21,Color(0x0a2532,245));
+     auto select=[this](int step){
++        autos.id=-1;autos.trim=0;
+         garage.model=(garage.model+step+CarCount)%CarCount;
+         garage.paint=0;garage.scale=1.;garage.angle=.77;garage.prompt=0;garage.messageUntil=0;
+     };
+@@ -38,9 +102,9 @@
+     button({left,top+23,49,58},"",BackIcon,[select]{select(-1);},GlassButton);
+     button({middle-62,top+23,49,58},"",ArrowIcon,[select]{select(1);},GlassButton);
+     double textX=left+62,avail=middle-textX-68;
+-    c.label(fmt("РОССИЯ    %02d  /  %02d",garage.model+1,int(CarCount)),textX,top+22,12.3,gold,true,Left,avail);
+-    c.label(car.name,textX,top+50,21.4,milk,true,Left,avail);
+-    c.label(car.type,textX,top+79,14.3,muted,false,Left,avail);
++    c.label(a.id>=0?"КОЛЛЕКЦИЯ    34":fmt("РОССИЯ    %02d  /  %02d",garage.model+1,int(CarCount)),textX,top+22,12.3,gold,true,Left,avail);
++    c.label(a.id>=0?a.brand(a.id/36):car.name,textX,top+50,21.4,milk,true,Left,avail);
++    c.label(a.id>=0?a.body(a.id%36):car.type,textX,top+79,14.3,muted,false,Left,avail);
+     c.line({middle,top+21},{middle,top+83},1.2,Color(0x94b4bc,99));
+     c.line({third,top+21},{third,top+83},1.2,Color(0x94b4bc,99));
+     double cw=(third-middle-22)/8.;
+@@ -59,42 +123,35 @@
+         }
+         action({mid.x-cw*.5,mid.z-24,cw,48},[this,k]{garage.paint=k;});
+     }
+-    bool paid=life.active && !(life.owned&garage.asset()) && garage.entered!=garage.model;
++    bool paid=life.active && !(a.id>=0?a.owned.count(a.id):bool(life.owned&garage.asset())) && (garage.entered!=garage.model || a.prior!=a.id);
+     string money=life.rub(garage.price());
+     button({third+17,top+9,right-third-17,41},inCar()?"Продолжить по М-10":"Поехать по М-10",CarIcon,
+            [this]{garageOffer(1);},GoldButton,15.4);
+-    button({third+17,top+55,right-third-17,41},life.boat==5?"Продолжить в городе":"Руль в городе",CompassIcon,
++    button({third+17,top+55,right-third-17,41},!life.active?"Тест-драйв":life.boat==5?"Продолжить в городе":"Руль в городе",CompassIcon,
+            [this]{garageOffer(2);},TealButton,15.4);
+     if(life.active){
+         Rect own{dock.x,dock.y-63.,min(318.,bw*.355),51.};
+-        bool purchased=bool(life.owned&garage.asset());
++        bool purchased=a.id>=0?a.owned.count(a.id):bool(life.owned&garage.asset());
+         button(own,purchased?"Продать  ·  "+life.rub(garage.price()*8/10):"Купить  ·  "+money,CarIcon,
+             [this]{garageOffer(3);},GlassButton,15.2);
+         Rect rent{dock.r()-min(292.,bw*.368),own.y,min(292.,bw*.368),own.h};
+         pane(c,rent,13,dim);
+         c.label(paid?"Аренда  ·  "+life.rub(garage.rent())+" за выезд":purchased?"Свой автомобиль":"Уже в поездке",
+             rent.cx(),rent.cy(),14.3,lemon,true,Center,rent.w-24.);
+-        Rect cash{207.,22.,204.,49.};
++        Rect cash{192.,22.,min(204.,width*.5-294.),49.};
+         pane(c,cash,14,dim);
+         c.label(life.rub(life.pocket),cash.cx(),cash.cy(),16.,milk,true,Center,cash.w-15.);
+     }
+-    string message=life.active?"Игровые рубли":"Проведи пальцем, чтобы повернуть машину";
+-    double ww=c.measure(message,13.4,true)+35;
+-    Rect hint{(width-ww)*.5,25,ww,40.};
+-    if(!life.active && hint.r()<width-293 && !garage.autoSpin && !drag){
+-        c.round(hint,12,Color(0x09232f,184));
+-        c.label(message,hint.cx(),hint.cy(),13.4,milk,true,Center);
+-    }
+     if(garage.prompt){
+         buttons.clear();
+         Rect dialog{width*.5-241,height*.5-124,482.,248.};
+         c.rect({0.,0.,width,height},Color(0x071924,157));
+         c.round(dialog,21,0x113444);
+-        bool buy=garage.prompt==3,sell=buy && (life.owned&garage.asset());
++        bool buy=garage.prompt==3,sell=buy && (a.id>=0?a.owned.count(a.id):bool(life.owned&garage.asset()));
+         int cost=buy?sell?-(garage.price()*8/10):garage.price():garage.rent();
+         auto x=dialog.x+21,y=dialog.y+29;
+         c.label(buy?(sell?"Продать машину?":"Купить машину?"):"Аренда на один выезд",x,y,21.4,milk,true);
+-        c.label(car.name,x,y+39,17.,0x95e1cf,true);
++        c.label(a.id>=0?a.brand(a.id/36):car.name,x,y+39,17.,0x95e1cf,true);
+         c.label((sell?"+ ":"− ")+life.rub(abs(cost)),dialog.r()-21,y+39,17.,lemon,true,Right);
+         c.label("В кошельке сейчас    "+life.rub(life.pocket),x,y+82.,15.7,milk,false);
+         c.label(sell?"Цена выкупа 80% от стоимости.":buy?"Машина останется в автопарке.":"Доступ до выхода из машины или смены модели.",x,y+110.,14.6,muted,false);
+@@ -111,11 +168,11 @@
+     auto& g=garage;auto& l=life;int which=abs(action);
+     if(which<1 || which>3 || page!=GaragePage)return;
+     auto explain=[&](string msg){g.prompt=0;g.message=msg;g.messageUntil=real+2.7;};
+-    bool owned=(l.owned&g.asset())!=0,trade=which==3;
+-    bool rental=l.active && !owned && g.entered!=g.model;
++    bool owned=autos.id>=0?autos.owned.count(autos.id):(l.owned&g.asset())!=0,trade=which==3;
++    bool rental=l.active && !owned && (g.entered!=g.model || autos.id!=autos.prior);
+     if(trade && !l.active)return;
+     if(which==2 && (ride.active() || (l.boat>0 && l.boat<=2))){explain("Сначала выйди из текущего транспорта");return;}
+-    if(trade && owned && g.entered==g.model){explain("Сначала выйди из машины");return;}
++    if(trade && owned && g.entered==g.model && autos.id==autos.prior){explain("Сначала выйди из машины");return;}
+     if(trade || rental){
+         if(action>0){g.prompt=which;return;}
+         if(g.prompt!=which)return;
+@@ -126,7 +183,9 @@
+         l.pocket-=cost;
+         l.news(string(!trade?"Аренда   •   ":owned?"Продажа   •   ":"Покупка   •   ")+fleet[g.model].name+"    "+l.rub(abs(cost)));
+         if(trade){
+-            l.owned^=g.asset();
++            if(autos.id<0)l.owned^=g.asset();
++            else if(owned)autos.owned.erase(autos.id);
++            else autos.owned[autos.id]=autos.trim;
+             if(!started)started=true;
+             explain(owned?"Машина продана":"Машина добавлена в автопарк");
+             sound.play(1);saveState();return;
+@@ -134,11 +193,12 @@
+     }
+     if(which==1)carRide();
+     if(which==2){
+-        if(l.boat==5 && g.entered==g.model){open(PlayPage);saveState();}
++        if(l.boat==5 && g.entered==g.model && autos.id==autos.prior){open(PlayPage);saveState();}
+         else sail(5);
+     }
+ }
+ void Game::garageView(){
++    autos.imperial=life.imperial;
+     auto& landmark=guide.sights.at(1);
+     auto& car=fleet[garage.model];
+     double light=garage.hour();
+@@ -180,6 +240,7 @@
+     sound.play(3);
+ }
+ void Game::driveCar(double dt){
++    double previousSpeed=garage.speed;
+     const Route& path=guide.routes[0];
+     double goalDistance=scheduled>=0?guide.roadside[scheduled].d:road.sign>0?path.length():0;
+     double time=min(1.,dt)*rates[opt.rate];
+@@ -213,6 +274,7 @@
+     // Approximate the rack angle from the curvature in front of this axle.
+     P ahead=path.forward(road.d+road.sign*8.,8.)*road.sign;
+     double steer=clamp(spin(ahead.yaw()-heading)*5.31,-1.16,1.16);
++    autos.brake=garage.speed<previousSpeed;
+     garage.steering=approach(garage.steering,steer,7.8,dt);
+     if(reached || !road.active){
+         int at=scheduled;
+@@ -257,6 +319,7 @@
+     }
+ }
+ void Game::paintTraffic(){
++    autos.imperial=life.imperial;
+     if(life.boat==5){
+         motors.steering=clamp(joyInput.x,-1.,1.);motors.kph=abs(stepSpeed)*3.6;
+         motors.fromSeat=view==Passenger;
+--- a/src/life.cpp
++++ b/src/life.cpp
+@@ -1,3 +1,4 @@
++#include "auto34.hpp"
+ #include "game.hpp"
+ #ifdef DV_PHONE
+ #include <sstream>
+@@ -173,7 +174,7 @@
+         life.routeTarget=next;
+     }
+     scheduled=life.routeTarget;
+-    garage.model=Gazelle;garage.paint=1;carRide();
++    autos.id=-1;autos.trim=0;garage.model=Gazelle;garage.paint=1;carRide();
+     notify("Почтовый рейс",guide.places[guide.roadside[scheduled].town].name+"  ·  ×5 меняет скорость",4.2);
+ }
+ void Game::openLife(int section){
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -1,3 +1,4 @@
++#include "auto34.hpp"
+ #include "game.hpp"
+ #include "dialogue_view.hpp"
+ #include "profiles.hpp"
+--- a/src/menus.cpp
++++ b/src/menus.cpp
+@@ -3,7 +3,7 @@
+ #include "profiles.hpp"
+ namespace dv {
+ #ifdef DV_PHONE
+-static constexpr const char* gameVersion="1.7.0-preview.33";
++static constexpr const char* gameVersion="1.7.0-preview.34";
+ #else
+ static constexpr const char* gameVersion="1.1";
+ #endif
+@@ -291,7 +291,7 @@
+     Rect b=panelSize(c,750,484);pane(c,b,25,Color(0xf0f6ff,239));
+     if(p.panel==S::Dialog){talk33::reader(g,b);return;}
+     const char* titles[]={"","Сохранения","Управление","Первые шаги","Выйти из игры?","Что нового","Сообщить о баге","Все места"};
+-    g.header(b,titles[p.panel],p.error.empty()?fmt("1.7.0   /   33      •      Слот %d      •      Автосохранение",p.active):p.error,SaveIcon);
++    g.header(b,titles[p.panel],p.error.empty()?fmt("1.7.0   /   34      •      Слот %d      •      Автосохранение",p.active):p.error,SaveIcon);
+     auto row=[&](int i,int j=0,int cols=1){
+         double w=(b.w-40)/cols;
+         return Rect{b.x+26+j*w,b.y+94+i*62.,w-12,50};
+@@ -378,7 +378,7 @@
+         line(0,"Скопируй сведения и добавь шаги для повторения ошибки.");
+         line(1,"Вставь текст в сообщение разработчику.");
+         g.button(row(3),"Скопировать сведения",InfoIcon,[&g]{
+-            string info=fmt("17000033, slot %d, %dx%d, %.1f FPS, ",profiles.active,g.engine.width,g.engine.height,g.fps)+g.engine.gpuName+", "+g.currentCity;
++            string info=fmt("17000034, slot %d, %dx%d, %.1f FPS, ",profiles.active,g.engine.width,g.engine.height,g.fps)+g.engine.gpuName+", "+g.currentCity;
+             profiles.error=SDL_SetClipboardText(info.c_str())==0?"Скопировано":"Буфер обмена недоступен";
+         },PlainButton);
+         g.button(row(4),"Открыть GitHub Issues",ArrowIcon,[]{
+--- a/src/render.cpp
++++ b/src/render.cpp
+@@ -1,3 +1,4 @@
++#include "auto34.hpp"
+ #include "gl.hpp"
+ #include "atlas.hpp"
+ #include "render.hpp"
+@@ -668,14 +669,21 @@
+     int wheel=loc(pr,"steering"),dial=loc(pr,"dial"),tach=loc(pr,"tacho"),seat=loc(pr,"inCab");
+     // Near vehicles have real openings. Composite their windows only after
+     // solid geometry, far cars first, while keeping the depth of the cabin.
++    
++    auto signals=loc(pr,"signals");
+     std::sort(cars.visible.begin(),cars.visible.end(),[&](const auto& a,const auto& b){
+         return (a.pos-camera.p).len2()>(b.pos-camera.p).len2();
+     });
+     for(const auto& car:cars.visible){
+         P d=car.pos-camera.p;
+         int stage=car.hero?2:d.len2()<sqr(quality<1?18.:quality>1?44.:32.)?2:d.len2()<sqr(quality>1?98.:54.)?1:0;
+-        auto& buf=cars.models[car.model][stage];
+-        if(!buf.id){
++        bool custom=car.hero && autos.id>=0 && autos.id%6==car.model;
++        int key=(autos.id*7500+autos.trim)*2+autos.imperial;
++        glUniform3f(signals,custom?cars.steering:0.,custom && (autos.brake || cars.kph<2.),float((SDL_GetTicks()/350)%2));
++        auto& buf=custom?autos.mesh:cars.models[car.model][stage];
++        if(custom && (!buf.id || key!=autos.key)){
++            Mesh mesh;autos.solid=autoMesh(mesh,car.model);buf.upload(mesh);autos.key=key;
++        }else if(!buf.id){
+             Mesh mesh;
+             int count=buildMotor(mesh,car.model,stage);
+             if(stage==2)cars.solidVertices[car.model]=count;
+@@ -698,7 +706,7 @@
+         }
+         glUniform1f(seat,cars.fromSeat && car.hero?1.f:0.f);
+         glBindBuffer(GL_ARRAY_BUFFER,buf.id);attribs();
+-        int solid=stage==2?cars.solidVertices[car.model]:buf.n;
++        int solid=custom?autos.solid:stage==2?cars.solidVertices[car.model]:buf.n;
+         glDrawArrays(GL_TRIANGLES,0,solid);
+         tris+=buf.n/3;calls++;
+         if(stage==2 && !car.parked){
+--- a/src/river.cpp
++++ b/src/river.cpp
+@@ -1,3 +1,4 @@
++#include "auto34.hpp"
+ #include "style.hpp"
+ #ifdef DV_PHONE
+ namespace dv {
+@@ -111,6 +112,7 @@
+             pos=dest;heading=face;rideMeters+=speed;life.riverD+=speed;
+             if(car)objectives.driven+=speed;
+         }
++        if(car)autos.brake=abs(stepSpeed)<abs(prior);
+         yaw=spin(heading+turnOffset);
+         return;
+     }
+--- a/src/auto34.hpp
++++ b/src/auto34.hpp
+@@ -0,0 +1,64 @@
++#pragma once
++#ifdef DV_PHONE
++#include "fleet.hpp"
++#include <sstream>
++#include <map>
++namespace dv {
++struct Auto34 {
++    // Identity = marque and body. Finish is mutable and never grants ownership.
++    static constexpr int count=3600, options=150*50;
++    int id=-1,trim=0,prior=-1,priorTrim=0,menu=0,page=0;
++    int filter[4]={-1,-1,-1,-1};
++    bool mine=false,imperial=false,brake=false;
++    std::map<int,int> owned;
++    GPU mesh;
++    int key=-1,solid=0;
++    static string brand(int i){
++        static const char* a[]={"Вега","Нева","Кама","Байкал","Тайга","Ямал","Орион","Сокол","Амур","Урал"};
++        static const char* b[]={"Моторс","Авто","Спорт","Гранд","Тур","Север","Тех","Драйв","Сити","Лайн"};
++        return string(a[i/10])+" "+b[i%10];
++    }
++    static string body(int i){
++        static const char* a[]={"06","24","4×4","469","SW","3302"};
++        static const char* b[]={"Стандарт","Рейлинги","Багажник","Экспедиция","Патруль","Бокс"};
++        return string(a[i%6])+" · "+b[i/6];
++    }
++    static int price(int i){GarageState g;g.model=i%6;return g.price();}
++    bool match(int i)const{
++        int p=price(i);
++        int val[]={i/36,i%36,i%6,p<200000?0:p<500000?1:p<1000000?2:3};
++        for(int k=0;k<4;k++)if(filter[k]>=0 && val[k]!=filter[k])return false;
++        return !mine||owned.count(i);
++    }
++    void select(int i,GarageState& g){
++        id=i;trim=owned.count(i)?owned.at(i):0;g.model=i%6;g.paint=0;menu=g.prompt=0;g.messageUntil=0;
++    }
++    void tune(int k,int step){
++        int factor[]={500,50,5,1},size[]={15,10,10,5};
++        int x=trim/factor[k]%size[k];
++        trim+=((x+size[k]+step)%size[k]-x)*factor[k];
++        if(owned.count(id))owned[id]=trim;
++    }
++    void reset(){id=prior=-1;menu=page=trim=priorTrim=0;mine=false;for(int& f:filter)f=-1;owned.clear();}
++    void save(std::ostream& out,bool preview)const{
++        out<<"AUTO34 "<<(preview?prior:id)<<" "<<(preview?priorTrim:trim)<<" "<<owned.size();
++        for(auto v:owned)out<<" "<<v.first<<" "<<v.second;
++        out<<"\n";
++    }
++    void read(const string& data){
++        reset();
++        auto p=data.find("\nAUTO34 ");if(p!=string::npos)p+=8;else if(data.compare(0,7,"AUTO34 ")==0)p=7;else return;
++        std::istringstream in(data.substr(p,data.find(char(10),p)-p));int n,a,b;
++        if(!(in>>a>>b>>n)||a< -1||a>=count||b<0||b>=options||n<0||n>count)return;
++        std::map<int,int> entries;
++        while(n--){
++            int i,t;
++            if(!(in>>i>>t)||i<0||i>=count||t<0||t>=options||!entries.emplace(i,t).second)return;
++        }
++        id=a;trim=b;owned.swap(entries);
++    }
++};
++inline Auto34 autos;
++int autoMesh(Mesh&,int);
++}
++#endif
+--- a/src/shaders.hpp
++++ b/src/shaders.hpp
+@@ -285,6 +285,7 @@
+ uniform vec4 axes,turning;
+ uniform vec3 base,axles;
+ uniform vec4 steering,dial,tacho;
++uniform vec3 signals;
+ varying vec3 normalV,eye;
+ varying vec4 surface;
+ varying float above;
+@@ -326,6 +327,9 @@
+     eye=-p;
+     above=point.y;
+     surface=vec4(id==1.?rgba.rgb*base:rgba.rgb,id);
++    if(id==18. || id==19.)surface=vec4(rgba.rgb*(id==18.?signals.z:1.-signals.z),4.);
++    if(id==6. && signals.x*pos.x>.035)surface.rgb*=.24+1.45*signals.z;
++    if(id==5. && pos.z<0.)surface.rgb*=1.+signals.y*.84;
+ }
+ )glsl";
+ constexpr const char* carFragment=R"glsl(
+--- a/src/qa32.inc
++++ b/src/qa32.inc
+@@ -150,6 +150,36 @@
+             }
+             run.homeWorld();
+         }
++        run.visit(0);run.life.active=true;run.life.pocket=3000000;run.enterGarage();
++        tap(run.W()*.5,44);check(autos.menu==1,"open catalogue by touch");
++        shot("catalogue.ppm");
++        tap((run.W()-40)/4-5,100);check(autos.match(0)&&!autos.match(36),"marque filter");
++        tap(165,160);check(autos.id==0&&autos.menu==0,"select first car");
++        run.garageOffer(3);run.garageOffer(-3);
++        check(autos.owned.count(0)&&run.life.pocket==2870000,"buy individual vehicle");
++        tap(run.W()*.5,run.H()-174);check(autos.menu==2,"enter tuning by touch");
++        tap(28+(run.W()-205)/4-26,run.H()-65);
++        check(autos.trim==500&&autos.owned.at(0)==500,"custom finish retained");
++        run.back();
++        std::ostringstream vehicleSave;autos.save(vehicleSave,false);autos.reset();
++        autos.read(vehicleSave.str());
++        check(autos.id==0&&autos.owned.at(0)==500,"garage serialization");
++        run.saveState();autos.reset();run.loadState();
++        check(autos.id==0&&autos.owned.count(0)&&autos.owned.at(0)==500,"garage slot reload");
++        run.enterGarage();
++        autos.mine=true;check(autos.match(0)&&!autos.match(6),"owned only filter");autos.mine=false;
++        autos.select(24,run.garage);run.garage.paint=4;run.garage.light=1;
++        shot("patrol.ppm");check(autos.mesh.n>autos.solid&&autos.solid>0,"custom mesh and glass");
++        run.garageOffer(2);check(run.garage.prompt==2,"same chassis still needs rental");
++        run.back();autos.select(0,run.garage);run.garageOffer(3);run.garageOffer(-3);
++        check(autos.owned.empty()&&run.life.pocket==2974000,"sell at 80 percent");
++        run.garageOffer(2);run.garageOffer(-2);
++        check(run.life.boat==5&&run.life.pocket==2973050,"paid city rental");
++        run.enterGarage();autos.select(36,run.garage);run.back();
++        check(autos.id==0,"preview restores current rental");
++        run.visit(0);run.life.active=false;run.enterGarage();autos.select(3599,run.garage);
++        int beforeDrive=run.life.pocket;run.garageOffer(2);
++        check(run.life.boat==5&&beforeDrive==run.life.pocket,"sandbox test drive");
+         printf("RESULT %d/%d, FAIL %d\n",total-failed,total,failed);
+         return failed?1:0;
+     }
+--- a/tests/car34.cpp
++++ b/tests/car34.cpp
+@@ -0,0 +1,42 @@
++#include "auto34.hpp"
++#include <set>
++#include <cassert>
++#include <iostream>
++using namespace dv;
++int main(){
++    std::set<string> labels;
++    GarageState g;
++    for(int i=0;i<3600;i++){
++        autos.select(i,g);
++        assert(g.model==i%6 && autos.match(i));
++        assert(labels.insert(autos.brand(i/36)+" "+autos.body(i%36)).second);
++        for(int k=0;k<4;k++){
++            int values[]={i/36,i%36,i%6,autos.price(i)<200000?0:autos.price(i)<500000?1:autos.price(i)<1000000?2:3};
++            autos.filter[k]=values[k];assert(autos.match(i));
++            autos.filter[k]=values[k]+1;assert(!autos.match(i));autos.filter[k]=-1;
++        }
++    }
++    std::set<int> reached;
++    for(int i=0;i<7500;i++){
++        assert(reached.insert(autos.trim).second);
++        autos.tune(3,1);if(i%5==4)autos.tune(2,1);if(i%50==49)autos.tune(1,1);if(i%500==499)autos.tune(0,1);
++    }
++    assert(autos.trim==0);
++    for(int i=0;i<36;i++){
++        std::set<string> meshes;
++        autos.select(i,g);
++        for(int t:{0,1,5,50,500,7499}){
++            autos.trim=t;Mesh m;int n=autoMesh(m,g.model);
++            assert(n>0&&n%3==0&&n<int(m.size()));
++            string bytes;
++            for(auto& v:m.v){
++                assert(std::isfinite(v.x+v.y+v.z));
++                bytes.append((char*)&v.x,4);bytes.append((char*)&v.y,4);bytes.append((char*)&v.z,4);
++                bytes.append((char*)&v.c,4);
++            }
++            assert(meshes.insert(bytes).second);
++        }
++    }
++    autos.read("\nAUTO34 2 0 1 0 7500");assert(autos.id==-1&&autos.owned.empty());
++    std::cout<<"PASS 3600 identities and filters, 7500 tuning paths, 216 meshes, invalid trim rejected\n";
++}
