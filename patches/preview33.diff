@@ -1,0 +1,666 @@
+--- a/src/game.cpp
++++ b/src/game.cpp
+@@ -44,7 +44,7 @@
+     #endif
+ #ifdef DV_PHONE
+     opt.target=60;
+-    opt.quality=engine.gpuName.find("830")!=string::npos?2:1;
++    opt.quality=(engine.gpuName.find("830")!=string::npos || engine.gpuName.find("840")!=string::npos)?2:1;
+ #endif
+     hasSave=loadState();
+ #ifdef DV_PHONE
+@@ -148,6 +148,16 @@
+     opt=config;
+ #ifdef DV_PHONE
+     profiles.decode(data);
++    for(int i=0;i<3;i++){
++        auto start=data.find(fmt("\nPIN33_%d ",i));P pin;
++        profiles.pinned[i]=false;
++        if(start!=string::npos){
++            istringstream in(data.substr(start+9));
++            if(in>>pin.x>>pin.z && isfinite(pin.x) && isfinite(pin.z) && guide.contains(pin)){
++                profiles.pinned[i]=true;profiles.pins[i]=pin;
++            }
++        }
++    }
+     life=std::move(readLife);resetRemote(life.remote);
+     companions=Company();
+     if(auto at=data.find("\nOUTINGS ");at!=string::npos){
+@@ -292,6 +302,8 @@
+     if(life.boat)out<<"DECK1 "<<deck.x<<" "<<deck.z<<" "<<deck.seat<<" "<<heading<<"\n";
+     if(ride.active())out<<"STOP "<<int(ride.status)<<" "<<ride.last<<" "<<ride.next<<" "<<ride.dwell<<"\n";
+     out<<"PAD32 "<<profiles.speed<<" "<<profiles.size<<" "<<profiles.height<<" "<<profiles.invert<<" "<<profiles.extra<<"\n";
++    out<<"MAP33 "<<profiles.layers<<" "<<profiles.mini<<"\n";
++    for(int i=0;i<3;i++)if(profiles.pinned[i])out<<"PIN33_"<<i<<" "<<profiles.pins[i].x<<" "<<profiles.pins[i].z<<"\n";
+     out<<"MOBILE "<<phone.adaptive<<" "<<opt.stats<<" "<<ui().vectorFont<<"\n";
+     if(ride.active())
+         out<<"SEAT "<<coach.place<<" "<<coach.z<<" "<<mirror<<" "<<ride.travelClass<<"\n";
+@@ -374,6 +386,7 @@
+ }
+ void Game::back(){
+ #ifdef DV_PHONE
++    if(page==MapPage && (profiles.pinsOpen||profiles.layerMenu)){profiles.pinsOpen=profiles.layerMenu=false;return;}
+     if(profiles.panel){profiles.show(Profiles::Closed);return;}
+ #endif
+     if(page==TitlePage)return;
+@@ -588,7 +601,8 @@
+     safeSpawn=true;pitch=.046;walkBlend=0;view=Follow;zoom=1;
+ }
+ void Game::startRide(int i,int source,int destination){
+-    if(source==destination)return;
++    if(i<0 || i>=int(guide.routes.size()) || source<0 || destination<0 || source==destination ||
++       max(source,destination)>=int(guide.routes[i].stops.size()))return;
+ #ifdef DV_PHONE
+     if(life.active){
+         auto& rt=guide.routes.at(i);
+--- a/src/handheld.cpp
++++ b/src/handheld.cpp
+@@ -3,7 +3,7 @@
+ #ifdef DV_PHONE
+ namespace dv {
+ void Game::phoneOptions(){
+-    auto& c=ui();c.rect(boxScreen(c),0x081c24);
++    auto& c=ui();c.image(boxScreen(c),0,0,1,1);c.rect(boxScreen(c),Color(0x07192e,125));
+     Rect b=panelSize(c,1022.,555.);pane(c,b,22);
+     header(b,"Настройки игры","Экран "+fmt("%d × %d",engine.width,engine.height)+"   ·   "+engine.gpuName,SettingsIcon);
+     divider(c,b,b.y+82.);
+@@ -12,8 +12,8 @@
+     c.line({split,top},{split,b.b()-92},1.2,lineTint);
+     c.label("Качество мира",start,top+12,19,ink,true);
+     c.label("Интерфейс всегда в разрешении экрана",start,top+40,14.2,faint,false,Left,width);
+-    string names[]={"Эконом","Лёгкий","Баланс","Экран"};
+-    string descriptions[]={"До 540p, без уличного движения","До 720p, меньше объектов вдали","До 1080p, подробные кварталы","Полное разрешение и максимальная дальность"};
++    string names[]={"Эконом","Лёгкий","HD+","Ultra"};
++    string descriptions[]={"До 540p, без уличного движения","До 720p, меньше объектов вдали","До 1200p, детальные кварталы","Весь экран, детализация до 620 м"};
+     double a=(width+7)/4;
+     for(int i=0;i<4;++i){
+         button({start+a*i,top+62,a-7,46},names[i],NoIcon,[this,i]{opt.quality=i-1;},
+@@ -57,7 +57,7 @@
+     button({edge-171,b.b()-62,171,46},"Готово",CheckIcon,[this]{back();},GoldButton,16.);
+ }
+ void Game::phoneHelp(){
+-    auto& c=ui();c.rect(boxScreen(c),0x081c24);
++    auto& c=ui();c.image(boxScreen(c),0,0,1,1);c.rect(boxScreen(c),Color(0x07192e,125));
+     Rect b=panelSize(c,1030,564);pane(c,b,22);
+     header(b,"Как играть","Москва, Петербург и дорога между ними",HelpIcon);
+     divider(c,b,b.y+82.);
+--- a/src/hud.cpp
++++ b/src/hud.cpp
+@@ -47,18 +47,28 @@
+     P center{b.cx(),b.cy()};
+     c.clip(inner);c.rect(inner,0xcbdcbf);
+     double scale=road.active || fastFree?.111:ride.active()?.253:.68;
+-    neighborhood(inner,pos,scale,false);
+-    auto screen=[&](P p){return center+(p-pos)*scale;};
++    bool rotating=false;int mask=31;
++#ifdef DV_PHONE
++    rotating=profiles.mini==2;mask=profiles.layers;
++#endif
++    double a=rotating?-yaw:0,co=cos(a),si=sin(a);
++    auto rotatePoint=[&](P p){return P{p.x*co-p.z*si,p.x*si+p.z*co};};
++    size_t begin=c.stream.size();
++    neighborhood(rotating?inner.pad(-.32*b.w):inner,pos,scale,false);
++    if(rotating)for(size_t i=begin;i<c.stream.size();++i){
++        auto& v=c.stream[i];P q=center+rotatePoint(P{v.x,v.y}-center);v.x=q.x;v.y=q.z;
++    }
++    auto screen=[&](P p){return center+rotatePoint((p-pos)*scale);};
+     if(ride.active() || road.active){
+         auto& l=ride.active()?guide.routes[ride.line]:walkingLine();double d=ride.active()?ride.d:road.d;
+         double range=b.w/scale;
+         for(double z=d-range;z<d+range;z+=16)c.line(screen(l.at(z)),screen(l.at(z+16)),4.,0xd3543d);
+     }
+-    for(auto& s:guide.stations){
++    if(mask&16)for(auto& s:guide.stations){
+         P p=screen(s.loc);if(!inner.has(p))continue;
+         c.disk(p,5.5,milk,12);c.disk(p,3.97,serviceColor(guide.routes[s.line]),12);
+     }
+-    for(int i=0;i<int(guide.sights.size());i++){
++    if(mask&8)for(int i=0;i<int(guide.sights.size());i++){
+         auto& s=guide.sights[i];P p=screen(s.loc);
+         if(inner.has(p) && (p-center).len2()>sqr(16.)){
+             c.disk(p,8.,ink,16);
+@@ -70,11 +80,11 @@
+         if(inner.has(p)){c.disk(p,6.,milk,12);c.disk(p,4.5,ember,12);}
+     }
+     c.disk(center,13.,Color(0x20455d,113));
+-    compass(center,yaw,20.,0x076da6);
++    compass(center,rotating?0:yaw,20.,0x076da6);
+     c.unclip();
+     c.border(b.pad(3),13,6,ink);
+     c.disk({b.x+23,b.y+22},12.4,ink,22);
+-    c.label("С",b.x+23,b.y+21,13,milk,true,Center);
++    if(rotating)compass({b.x+23,b.y+22},-yaw,13,gold);else c.label("С",b.x+23,b.y+21,13,milk,true,Center);
+     c.round({b.r()-37,b.b()-31,29.,22.},7.,ink);
+     if(opt.touch)icon(MapIcon,{b.r()-22.5,b.b()-20.},16.,milk,1.6);
+     else c.label("M",b.r()-22.5,b.b()-20.7,12.5,milk,true,Center);
+@@ -135,6 +145,7 @@
+ #ifdef DV_PHONE
+     button({r-226,y+57,95,42},life.active?"День":"Жизнь",NoIcon,[this]{openLife();},GlassButton,14.5);
+     button({r-226,y+106,95,38},life.weatherName(life.sky(hour)),NoIcon,[this]{openLife(Climate);},GlassButton,14.);
++    if(!driving && !road.active)button({r-124,y+106,124,38},life.rub(life.pocket),NoIcon,[this]{openLife();},GlassButton,11.5);
+     if(inCar() || (driving && ride.status!=Arrived)){
+         button({r-123,y+57,123,44},"Скрыть",MinusIcon,[this]{
+             phone.cleanView=true;noticeTime=0;
+@@ -349,6 +360,9 @@
+ #endif
+ }
+ void Game::playControls(){
++#ifdef DV_PHONE
++    if(opt.touch && !ride.active() && !road.active && profiles.mini && !opt.stats && objectives.follow<0 && !companions.active())minimap({21.,140.,180.,134.});
++#endif
+     if(!inAisle() && (!opt.touch || ride.active() || road.active)){
+         double w=clamp(W()*.161,155.,218.),h=w*.811;
+         minimap({21.,H()-h-22.,w,h});
+--- a/src/maps.cpp
++++ b/src/maps.cpp
+@@ -1,5 +1,13 @@
+ #include "style.hpp"
++#include "profiles.hpp"
+ namespace dv {
++static bool mapLayer(int mask){
++#ifdef DV_PHONE
++    return profiles.layers&mask;
++#else
++    return true;
++#endif
++}
+ namespace {
+ void lineOnMap(Canvas& c,Rect b,P a,P d,double width,Color color){
+     if((a.x<b.x && d.x<b.x) || (a.x>b.r() && d.x>b.r()) || (a.z<b.y && d.z<b.y) || (a.z>b.b() && d.z>b.b()))return;
+@@ -39,6 +47,7 @@
+     vector<const Feature*> layered[5];
+     double left=center.x-b.w*.5/scale,right=center.x+b.w*.5/scale,top=center.z-b.h*.5/scale,bottom=center.z+b.h*.5/scale;
+     for(auto tile:tiles)for(auto& f:tile->items){
++        if((f.type==Street&&!mapLayer(1))||(f.type==Track&&!mapLayer(2))||((f.type==Watercourse||(f.type==Land&&f.style()==12))&&!mapLayer(4)))continue;
+         if(f.box.x>right || f.box.r()<left || f.box.y>bottom || f.box.b()<top)continue;
+         if(f.type==Land && f.box.w*scale>2 && f.box.h*scale>2)
+             layered[f.style()==12?1:0].push_back(&f);
+@@ -140,14 +149,14 @@
+             lineOnMap(c,area,previous,p,width,color);previous=p;
+         }
+     };
+-    if(z>.0035){
++    if(mapLayer(2) && z>.0035){
+         auto city=(map.center-Petersburg()).len2()<(map.center-Moscow()).len2()?2:1;
+         if((map.center-(city==1?Moscow():Petersburg())).len2()<sqr(55000.+w/z))
+             for(auto& l:guide.routes)if(l.city==city && (l.type==Metro || (l.type==Tram && z>.043)))
+                 route(l,l.type==Metro?2.81:1.5,serviceColor(l).alpha(l.type==Metro?.78:.56));
+     }
+-    route(guide.routes[0],6.,milk);route(guide.routes[0],3.8,0xd88b2d);
+-    route(guide.routes[1],5.65,milk);route(guide.routes[1],3.42,0x146fa3);
++    if(mapLayer(1)){route(guide.routes[0],6.,milk);route(guide.routes[0],3.8,0xd88b2d);}
++    if(mapLayer(2)){route(guide.routes[1],5.65,milk);route(guide.routes[1],3.42,0x146fa3);}
+     if(ride.active())route(guide.routes[ride.line],4.4,0xae3d28);
+     if(!planned.points.empty() || (road.active && customWalking)){
+         auto& path=planned.points.empty()?customPath:planned;
+@@ -172,7 +181,7 @@
+     if(z<.195){
+         tag(put(Moscow()),"Москва",16.2,true,ember,13);
+         tag(put(Petersburg()),"Санкт-Петербург",16.2,true,teal,13);
+-        for(auto& s:guide.routes[0].stops)if(s.d>0 && s.d<guide.routes[0].length())
++        if(mapLayer(16))for(auto& s:guide.routes[0].stops)if(s.d>0 && s.d<guide.routes[0].length())
+             tag(put(s.loc),s.name,z<.002?12.7:14.2,false,ink,7.3);
+         if(z>.00125)for(int i=0;i<guide.towns;i++){
+             auto& place=guide.places[i];
+@@ -180,13 +189,13 @@
+             tag(put(place.loc),place.name,12.4,false,0x587c71,5.4);
+         }
+     }
+-    if(z>.009)for(auto& s:guide.stations){
++    if(mapLayer(16) && z>.009)for(auto& s:guide.stations){
+         auto& l=guide.routes[s.line];if(z<.033 && l.type==Tram)continue;
+         P v=put(s.loc);if(!area.has(v))continue;
+         if(z>.092)tag(v,l.stops[s.stop].name,12.8,false,serviceColor(l),8.5);
+         else {c.disk(v,3.4,milk,10);c.disk(v,2.48,serviceColor(l),10);}
+     }
+-    if(z>.006)for(int i=0;i<int(guide.sights.size());i++){
++    if(mapLayer(8) && z>.006)for(int i=0;i<int(guide.sights.size());i++){
+         P p=put(guide.sights[i].loc);if(!area.has(p))continue;
+         c.disk(p,10.,ink);icon(stamps&(1u<<i)?CheckIcon:StarIcon,p,14.6,gold);
+     }
+@@ -327,5 +336,50 @@
+     button({18.,h-47,44.,32},"",BackIcon,[this,rows]{map.offset=max(0,map.offset-rows);},PlainButton);
+     c.label(n?fmt("%d–%d  из  %d",map.offset+1,min(n,map.offset+rows),n):"0",left*.5,h-31,13.5,faint,true,Center);
+     button({left-62,h-47,44.,32},"",ArrowIcon,[this,n,rows]{map.offset=min(max(0,n-rows),map.offset+rows);},PlainButton);
++#ifdef DV_PHONE
++    button({w-66,240,45,45},"",MapIcon,[]{profiles.pinsOpen=false;profiles.layerMenu=!profiles.layerMenu;},profiles.layerMenu?GoldButton:WhiteButton);
++    button({w-66,292,45,45},"",StarIcon,[]{profiles.layerMenu=false;profiles.pinsOpen=!profiles.pinsOpen;},profiles.pinsOpen?GoldButton:WhiteButton);
++    if(profiles.pinsOpen){
++        Rect panel{w-384,78,305,285};pane(c,panel,22);action(panel,[]{});
++        c.label("Мои места",panel.x+18,panel.y+26,19,ink,true);
++        c.label(map.has?"Плюс сохранит выбранную точку":"Плюс сохранит твою позицию",panel.x+18,panel.y+55,13.5,faint,false,Left,270);
++        for(int i=0;i<3;i++){
++            string name=string("Место ")+to_string(i+1);
++            double y=panel.y+77.+i*64.;
++            if(profiles.pinned[i]){
++                button({panel.x+12,y,225,49},name+"   •   "+distanceText((profiles.pins[i]-pos).len()),TargetIcon,[this,i,name]{
++                    map.center=profiles.pins[i];map.scale=.72;map.has=true;
++                    map.choice={map.center,name,"Избранное"};profiles.pinsOpen=false;
++                    map.search=false;SDL_StopTextInput();
++                },ChosenButton,14.);
++                button({panel.r()-60,y,48,49},"",CrossIcon,[this,i]{
++                    profiles.pinned[i]=false;if(!saveState())profiles.pinned[i]=true;
++                },PlainButton);
++            }else{
++                button({panel.x+12,y,281,49},name,PlusIcon,[this,i]{
++                    auto point=map.has?map.choice.loc:pos;if(!guide.contains(point))return;
++                    profiles.pins[i]=point;profiles.pinned[i]=true;
++                    if(!saveState())profiles.pinned[i]=false;
++                },PlainButton,15.);
++            }
++        }
++    }
++    if(profiles.layerMenu){
++        Rect panel{w-322,78,242,377};pane(c,panel,21);action(panel,[]{});
++        c.label("Слои карты",panel.x+17,panel.y+25,19,ink,true);
++        const char* names[]={"Дороги","Железные дороги","Вода","Интересные места","Остановки"};
++        for(int i=0;i<5;i++){
++            bool on=(profiles.layers&(1<<i))!=0;
++            button({panel.x+11,panel.y+48+44.*i,220,39},names[i],on?CheckIcon:MinusIcon,[this,i]{
++                profiles.layers^=1<<i;saveState();
++            },on?ChosenButton:PlainButton,13.5);
++        }
++        const char* modes[]={"Мини-карта выключена","Север сверху","По направлению"};
++        button({panel.x+11,panel.y+278,220,40},modes[profiles.mini],CompassIcon,[this]{
++            profiles.mini=(profiles.mini+1)%3;saveState();
++        },InkButton,14);
++        button({panel.x+11,panel.y+325,220,40},"Готово",CheckIcon,[]{profiles.layerMenu=false;},GoldButton,15);
++    }
++#endif
+ }
+ } // dv
+--- a/src/menus.cpp
++++ b/src/menus.cpp
+@@ -2,7 +2,7 @@
+ #include "profiles.hpp"
+ namespace dv {
+ #ifdef DV_PHONE
+-static constexpr const char* gameVersion="1.7.0-preview.32";
++static constexpr const char* gameVersion="1.7.0-preview.33";
+ #else
+ static constexpr const char* gameVersion="1.1";
+ #endif
+@@ -16,6 +16,35 @@
+     if(page==PlayPage || page==TitlePage || page==MapPage)action(b,[this]{open(CreditsPage);});
+ }
+ void Game::titleScreen(){
++#ifdef DV_PHONE
++    auto& c=ui();double w=W(),h=H(),cx=w*.5;
++    c.image({0,0,w,h},0,0,1,1);
++    c.gradient({0,0,w,h*.53},Color(0x03142d,159),Color(0x03142d,0));
++    c.gradient({0,h*.42,w,h*.58},Color(0x071731,0),Color(0x04122b,218));
++    double inset=max(24.,phone.notch/max(.1,c.ratio)+10.);
++    button({inset,22,134,46},"Об игре",InfoIcon,[this]{open(CreditsPage);},GlassButton,15.);
++    button({w-inset-154,22,46,46},"Аа",NoIcon,[this]{ui().vectorFont=!ui().vectorFont||engine.fontFault;saveState();},GlassButton,17.);
++    button({w-inset-100,22,46,46},"",opt.music?AudioIcon:MuteIcon,[this]{soundToggle();},GlassButton);
++    button({w-inset-46,22,46,46},"",SettingsIcon,[this]{open(SetupPage);},GlassButton);
++    double size=min(62.,w*.052);
++    c.label("Мировая игра с мега",cx,h*.197+2,size,Color(0x0c1936,135),true,Center,w-100);
++    c.label("Мировая игра с мега",cx,h*.197,size,milk,true,Center,w-100);
++    string place=started||hasSave?currentCity+"   •   "+clockText(hour):"Москва    •    Санкт-Петербург";
++    double tag=min(w-180.,c.measure(place,16,true)+52.);
++    Rect badge{cx-tag/2,h*.197+size*.68,tag,36};
++    c.round(badge,18,Color(0x092445,158));c.border(badge,18,1,Color(0xffffff,99));
++    c.label(place,cx,badge.cy(),16,milk,true,Center,tag-26);
++    Rect dock{cx-409,h-151,818,82};
++    c.round(dock,41,Color(0x172d50,174));c.border(dock.pad(.8),40,1.6,Color(0xffffff,157));
++    double left=dock.x+11,y=dock.y+11;
++    button({left,y,228,60},started||hasSave?"Продолжить":"Начать игру",PlayIcon,[this]{beginJourney(*this);},GoldButton,19);
++    button({left+236,y,136,60},"Карта",MapIcon,[this]{openMap(true);},GlassButton,16);
++    button({left+380,y,177,60},"Транспорт",TrainIcon,[this]{openTickets();},GlassButton,16);
++    button({left+565,y,154,60},"Все места",CompassIcon,[]{profiles.show(Profiles::Apps);},GlassButton,16);
++    button({left+727,y,60,60},"",HelpIcon,[this]{open(HelpPage);},GlassButton);
++    button({cx-111,h-57,222,46},fmt("Сохранения   •   %d",profiles.active),SaveIcon,[]{profiles.show(Profiles::Slots);},GlassButton,16.);
++    c.label(gameVersion,inset,h-26,13,milk,true);
++#else
+     auto& c=ui();double w=W(),h=H(),cx=w*.5;
+     c.rect(boxScreen(c),0x0b2831);
+     double artH=clamp(w/2.16,h*.79,h*1.04);
+@@ -72,24 +101,7 @@
+     Rect details{20,h-37,157,30};
+     c.label(string("Об игре  ·  ")+gameVersion,29,h-21,13.2,details.has(mouse)?milk:muted,true);
+     action(details,[this]{open(CreditsPage);});
+-#ifndef __EMSCRIPTEN__
+-#ifdef DV_PHONE
+-    button({21,78,173,48},"Моя жизнь",HomeIcon,[this]{openLife();},GoldButton,16.3);
+-    // Direct entry points in the actual Android title menu.
+-    button({w-194,78,173,44},"Жильё",HomeIcon,[this]{openLife(HousingTab);},GoldButton,15.);
+-    button({w-194,130,173,44},"Служба",AlbumIcon,[this]{openLife(ServiceTab);},GlassButton,15.);
+-    button({w-194,182,173,44},"Концерты",AudioIcon,[this]{openLife(ConcertTab);},GlassButton,15.);
+-    button({21,239,173,44},"Карта мира",CompassIcon,[this]{openWorld();},GlassButton,15.);
+-    button({21,291,173,44},"Самолёт",AircraftIcon,[this]{openAir();},GlassButton,15.5);
+-    button({21,343,173,44},"Связь",StarIcon,[this]{openDesk();},TealButton,15.5);
+-    button({21,187,173,44},"Москва-река",CompassIcon,[this]{sail(1);},GlassButton,15.);
+-    button({21,135,173,44},"Карта ЦФО",MapIcon,[this]{openLife(RegionTab);},GlassButton,15.);
+-    button({w-194,235,173,44},"Города России",MapIcon,[this]{openLife(RussiaCitiesTab);},GoldButton,14.);
+-    button({21,21,173,48},"Автопарк",CarIcon,[this]{enterGarage();},GlassButton,16.3);
+-#else
+-    Rect exit{20,22,95,39};
+-    button(exit,"Выйти",ExitIcon,[this]{running=false;},GlassButton,13.3);
+-#endif
++    button({20,22,95,39},"Выйти",ExitIcon,[this]{running=false;},GlassButton,13.3);
+ #endif
+ }
+ void Game::pauseScreen(){
+@@ -274,16 +286,42 @@
+ void drawProfiles(Game& g){
+     using S=Profiles;
+     auto& p=profiles;auto& c=g.ui();
+-    c.rect(boxScreen(c),Color(0x071f2b,231));
+-    Rect b=panelSize(c,750,484);pane(c,b);
+-    const char* titles[]={"","Сохранения","Управление","Первые шаги","Выйти из игры?","Что нового","Сообщить о баге"};
+-    g.header(b,titles[p.panel],p.error.empty()?fmt("1.7.0   /   32      •      Слот %d      •      Автосохранение",p.active):p.error,SaveIcon);
++    c.image(boxScreen(c),0,0,1,1);c.rect(boxScreen(c),Color(0x102242,133));
++    Rect b=panelSize(c,750,484);pane(c,b,25,Color(0xf0f6ff,239));
++    const char* titles[]={"","Сохранения","Управление","Первые шаги","Выйти из игры?","Что нового","Сообщить о баге","Все места"};
++    g.header(b,titles[p.panel],p.error.empty()?fmt("1.7.0   /   33      •      Слот %d      •      Автосохранение",p.active):p.error,SaveIcon);
+     auto row=[&](int i,int j=0,int cols=1){
+         double w=(b.w-40)/cols;
+         return Rect{b.x+26+j*w,b.y+94+i*62.,w-12,50};
+     };
+     auto line=[&](int i,string text){c.label(text,b.cx(),row(i).cy(),18,ink,true,Center,b.w-70);};
+     auto close=[] {profiles.show(S::Closed);};
++    if(p.panel==S::Apps){
++        auto item=[&](int i,const string& label,Icon ico,u32 hue,function<void()> fn){
++            double w=(b.w-36)/4;
++            Rect cell{b.x+18+i%4*w,b.y+87+i/4*126.,w,116};
++            Rect tile{cell.cx()-34,cell.y+6,68,68};
++            c.shadow(tile,22,.42);c.round(tile,22,hue);
++            c.round({tile.x+6,tile.y+3,56,30},15,Color(0xffffff,23));
++            c.border(tile.pad(.8),21,1.6,Color(0xffffff,128));
++            g.icon(ico,{tile.cx(),tile.cy()},35,milk,2.45);
++            c.label(label,cell.cx(),cell.y+94,16,ink,true,Center,w-6);
++            g.action(cell,[fn]{profiles.show(S::Closed);fn();});
++        };
++        item(0,"Моя жизнь",HomeIcon,0x0075ec,[&g]{g.openLife();});
++        item(1,"Жильё",HomeIcon,0xf07a17,[&g]{g.openLife(HousingTab);});
++        item(2,"Служба",AlbumIcon,0x488763,[&g]{g.openLife(ServiceTab);});
++        item(3,"Концерты",AudioIcon,0xe33168,[&g]{g.openLife(ConcertTab);});
++        item(4,"Карта мира",CompassIcon,0x008fa6,[&g]{g.openWorld();});
++        item(5,"Города России",MapIcon,0x5856d6,[&g]{g.openLife(RussiaCitiesTab);});
++        item(6,"Карта ЦФО",MapIcon,0x198850,[&g]{g.openLife(RegionTab);});
++        item(7,"Связь",StarIcon,0x9a46ce,[&g]{g.openDesk();});
++        item(8,"Автопарк",CarIcon,0x354966,[&g]{g.enterGarage();});
++        item(9,"Самолёт",AircraftIcon,0x0082cd,[&g]{g.openAir();});
++        item(10,"Москва-река",CompassIcon,0x165ac4,[&g]{g.sail(1);});
++        item(11,"Как играть",HelpIcon,0xc34333,[&g]{g.open(HelpPage);});
++        return;
++    }
+     if(p.panel==S::Slots){
+         for(int i=1;i<=3;i++){
+             string label=fmt("Слот %d    /    ",i);
+@@ -328,16 +366,16 @@
+         g.button(row(5,0,2),"Пропустить",ArrowIcon,play,PlainButton);
+         g.button(row(5,1,2),p.step==2?"В игру":"Далее",PlayIcon,[play]{if(profiles.step==2)play();else ++profiles.step;},GoldButton);
+     }else if(p.panel==S::News){
+-        line(0,"Три отдельных путешествия с резервными копиями.");
+-        line(1,"Прежний путь остаётся в первом слоте.");
+-        line(2,"Настрой чувствительность камеры и размер джойстика.");
++        line(0,"Новая панель быстрого запуска и меню «Все места».");
++        line(1,"Мини-карта на прогулке и фильтры карты.");
++        line(2,"Выбирай HD+ или Ultra в настройках экрана.");
+         line(3,"На паузе можно сохранить игру вручную.");
+         g.button(row(5),"К слотам",ArrowIcon,[]{profiles.show(S::Slots);},GoldButton);
+     }else{
+         line(0,"Скопируй сведения и добавь шаги для повторения ошибки.");
+         line(1,"Вставь текст в сообщение разработчику.");
+         g.button(row(3),"Скопировать сведения",InfoIcon,[&g]{
+-            string info=fmt("17000032, slot %d, %dx%d, %.1f FPS, ",profiles.active,g.engine.width,g.engine.height,g.fps)+g.engine.gpuName+", "+g.currentCity;
++            string info=fmt("17000033, slot %d, %dx%d, %.1f FPS, ",profiles.active,g.engine.width,g.engine.height,g.fps)+g.engine.gpuName+", "+g.currentCity;
+             profiles.error=SDL_SetClipboardText(info.c_str())==0?"Скопировано":"Буфер обмена недоступен";
+         },PlainButton);
+         g.button(row(4),"Открыть GitHub Issues",ArrowIcon,[]{
+--- a/src/overseas.cpp
++++ b/src/overseas.cpp
+@@ -367,6 +367,7 @@
+     P center{map.cx(),map.cy()-3};
+     auto xy=[&](P p){return center+p*zoom;};
+     int n=int(w.spots.size());
++    if(n==0){c.label("Нет доступных мест",list.cx(),list.cy(),16,ink,true,Center);return;}
+     w.focusPoint=clamp(w.focusPoint,0,n-1);
+     w.firstPoint=clamp(w.firstPoint,0,max(n-1,0));
+     auto& chosen=w.spots.at(w.focusPoint);
+@@ -452,8 +453,10 @@
+         if(!markDistrictPlace(planet.focusPoint)){globeTip("Не нашёл свободный подход. Выбери другое место.");return;}
+         yaw=(goal.loc-pos).yaw();worldBack();
+     },PlainButton,15.);
+-    button({x+span*.43+10.,list.b()-72.,span*.57-10.,51.},"Такси  ·  "+life.rub(fare),CarIcon,[this,fare]{
+-        auto& w=planet;auto& spot=w.spots.at(w.focusPoint);
++    button({x+span*.43+10.,list.b()-72.,span*.57-10.,51.},"Такси  ·  "+life.rub(fare),CarIcon,[this,fare,point=w.focusPoint,tier=taxiTier]{
++        auto& w=planet;
++        if(w.focusPoint!=point || point<0 || point>=int(w.spots.size()) || tier!=taxiTier)return;
++        auto& spot=w.spots.at(point);
+         if(life.pocket<fare){globeTip("Не хватает денег на такси");return;}
+         double angle=0;
+         P next=landing(scene,spot.p,angle,w.local().size,false);
+--- a/src/phone.cpp
++++ b/src/phone.cpp
+@@ -65,7 +65,7 @@
+     int level=quality-pressure;
+     if(thermal>=3)level=min(level,0);
+     if(thermal>=4)level=-1;
+-    cap=min(height,level<0?540:level==0?720:level==1?1080:height);
++    cap=min(height,level<0?540:level==0?720:level==1?1200:height);
+ }
+ } // dv
+ #endif
+--- a/src/render.cpp
++++ b/src/render.cpp
+@@ -673,7 +673,7 @@
+     });
+     for(const auto& car:cars.visible){
+         P d=car.pos-camera.p;
+-        int stage=car.hero?2:d.len2()<sqr(quality<1?18.:32.)?2:d.len2()<sqr(quality>1?82.:54.)?1:0;
++        int stage=car.hero?2:d.len2()<sqr(quality<1?18.:quality>1?44.:32.)?2:d.len2()<sqr(quality>1?98.:54.)?1:0;
+         auto& buf=cars.models[car.model][stage];
+         if(!buf.id){
+             Mesh mesh;
+--- a/src/scene.cpp
++++ b/src/scene.cpp
+@@ -633,7 +633,7 @@
+     int capacity=pool?min(parallelism,int(pool->team.size())):0;
+     int scheduled=0;
+ #endif
+-    const double range=sightRange(level),detail=level<0?241:level==0?313:level==1?398:530;
++    const double range=sightRange(level),detail=level<0?241:level==0?313:level==1?420:620;
+     double visible=range+239;
+     for(auto it=loaded.begin();it!=loaded.end();){
+         if((focus-it->second->tile.origin()).len2()>sqr(visible+193))
+--- a/src/selection.cpp
++++ b/src/selection.cpp
+@@ -1,4 +1,5 @@
+ #include "game.hpp"
++#include "profiles.hpp"
+ namespace dv {
+ static string queryKey(string keyword){
+     keyword=fold(keyword);
+@@ -23,6 +24,9 @@
+     }
+ }
+ void Game::openMap(bool overview){
++#ifdef DV_PHONE
++    profiles.pinsOpen=profiles.layerMenu=false;
++#endif
+     open(MapPage);
+     map.query.clear();map.category=map.offset=0;
+     map.has=marked;if(marked)map.choice=goal;
+--- a/src/widgets.cpp
++++ b/src/widgets.cpp
+@@ -107,20 +107,23 @@
+ bool Game::button(Rect b,const string& title,Icon glyph,function<void()> click,Skin skin,double size){
+     Canvas& c=ui();bool hover=b.has(mouse);
+     bool held=(pressed==int(buttons.size()) && hover);
+-    double radius=min(13.,b.h*.315);
++    double radius=min(b.w,b.h)*.485;
+     Color base=ink,label=milk;
+     switch(skin){
+-        case InkButton:base=hover?sea:ink;break;
+-        case GlassButton:base=hover?felt:Color(0x102d36,222);break;
+-        case GoldButton:base=hover?lemon:gold;label=ink;break;
+-        case PlainButton:base=hover?lineTint:stone;label=ink;break;
++        case InkButton:base=hover?sea:Color(0x172c50);break;
++        case GlassButton:base=hover?felt:Color(0x112341,189);break;
++        case GoldButton:base=hover?Color(0x258cff):Color(0x006aef);label=milk;break;
++        case PlainButton:base=hover?stone:Color(0xffffff,228);label=Color(0x16365e);break;
+         case WhiteButton:base=hover?Color(0xe3f1ec):milk;label=ink;break;
+-        case ChosenButton:base=hover?0xc3ebe1:0xd5ebe3;label=sea;break;
+-        case TealButton:base=hover?0x129681:teal;break;
++        case ChosenButton:base=hover?0xb4d4ff:0xd2e6ff;label=sea;break;
++        case TealButton:base=hover?0x1387ff:teal;break;
+     }
+     if(held){base=base.times(.91);b.y+=1;}
+     c.round(b,radius,base);
+-    if(skin==GlassButton)c.border(b.pad(.6),radius,1,Color(0xebffff,37));
++    if(b.h>=30){
++        c.border(b.pad(.6),radius-.6,1.15,Color(0xffffff,skin==GlassButton?105:155));
++        if(b.w>b.h+12)c.line({b.x+radius,b.y+1.3},{b.r()-radius,b.y+1.3},.8,Color(0xffffff,99));
++    }
+     double ic=glyph==NoIcon?0:min(title.empty()?24.:size*1.29,b.h-11.);
+     double margin=title.empty()?0:min(14.,b.w*.107),gap=ic && !title.empty()?8.:0.;
+     double maxText=b.w-2*margin-ic-gap;
+@@ -147,8 +150,8 @@
+ }
+ void Game::header(Rect r,const string& title,const string& subtitle,Icon symbol){
+     auto& c=ui();
+-    c.round({r.x+22,r.y+18,45,45},13,ink);
+-    icon(symbol,{r.x+44.5,r.y+40.5},25,gold);
++    c.round({r.x+22,r.y+18,45,45},22,teal);
++    icon(symbol,{r.x+44.5,r.y+40.5},25,milk);
+     c.label(title,r.x+82,r.y+29,23,ink,true,Left,r.w-166);
+     c.label(subtitle,r.x+82,r.y+54,14,faint,false,Left,r.w-166);
+     button({r.r()-60,r.y+20,38,38},"",CrossIcon,[this]{back();},PlainButton);
+--- a/src/profiles.hpp
++++ b/src/profiles.hpp
+@@ -5,9 +5,11 @@
+ #include <sstream>
+ namespace dv {
+ struct Profiles {
+-    enum Panel {Closed,Slots,Controls,Intro,Exit,News,Report};
++    enum Panel {Closed,Slots,Controls,Intro,Exit,News,Report,Apps};
+     Panel panel=Closed;
+     string root,error;
++    int layers=31,mini=1;bool layerMenu=false;
++    bool pinsOpen=false;bool pinned[3]={};P pins[3]{};
+     int active=1,pending=0,step=0,speed=2,size=1,height=1;
+     bool invert=false,extra=false,damaged=false,occupied[4]={};
+     double scale()const{return .8+.2*size;}
+@@ -32,6 +34,9 @@
+         return out && rename(tmp.c_str(),path.c_str())==0;
+     }
+     void decode(const string& data){
++        auto saved=data.find("\nMAP33 ");
++        if(saved!=string::npos){int mask,mode;istringstream in(data.substr(saved+7));
++            if(in>>mask>>mode){layers=mask&31;mini=clamp(mode,0,2);}}
+         speed=2;size=height=1;invert=extra=false;
+         auto pos=data.find("\nPAD32 ");
+         if(pos==string::npos)return;
+--- a/src/style.hpp
++++ b/src/style.hpp
+@@ -1,14 +1,16 @@
+ #pragma once
+ #include "game.hpp"
+ namespace dv {
+-constexpr Color ink(0x122c36),teal(0x087f73),sea(0x0d5960),faint(0x60797e),muted(0xa5c2c3),gold(0xffc457),lemon(0xffdd81),
+-  paper(0xf9f8f1),milk(0xfffdf5),stone(0xe7ede6),lineTint(0xdae1db),dim(0x112832,232),felt(0x183f49),ember(0xc34e36);
++constexpr Color ink(0x112039),teal(0x076bdd),sea(0x1559a6),faint(0x57677e),muted(0xa5c2c3),gold(0xffc457),lemon(0xffdd81),
++  paper(0xf1f5fc),milk(0xffffff),stone(0xe0e9f6),lineTint(0xd4dfef),dim(0x0c1c36,193),felt(0x233d61),ember(0xc34e36);
+ inline Rect boxScreen(const Canvas& c){return {0,0,c.w,c.h};}
+ inline Rect panelSize(const Canvas& c,double w,double h){
+     w=min(w,c.w-60.);h=min(h,c.h-48.);return {(c.w-w)*.5,(c.h-h)*.5,w,h};
+ }
+ inline void pane(Canvas& c,Rect b,double r=20,Color color=paper){
+-    c.shadow(b,r,.76);c.round(b,r,color);
++    r=min(min(b.w,b.h)*.49,r*1.33);
++    c.shadow(b,r,.54);c.round(b,r,color);
++    c.border(b.pad(.6),r,1.2,Color(0xffffff,color.a<255?94:185));
+ }
+ inline void divider(Canvas& c,Rect r,double y){c.rect({r.x+24,y,r.w-48,1},lineTint);}
+ inline string clockText(double h){int t=int(h*60)%1440;return fmt("%02d:%02d",t/60,t%60);}
+--- a/src/qa32.inc
++++ b/src/qa32.inc
+@@ -17,6 +17,19 @@
+         if(g.storage.find(string(getenv("XDG_DATA_HOME"))+"/")!=0)throw runtime_error("QA path");
+         double x=g.W()/2,y=g.H()/2;
+         check(g.page==TitlePage&&!g.hasSave,"new profile");
++        shot("title.ppm");
++        tap(x+230,g.H()-110);check(profiles.panel==S::Apps,"all places launcher");
++        shot("apps.ppm");g.back();
++        g.openMap(false);tap(g.W()-44,262);
++        check(profiles.layerMenu,"map layer panel");
++        tap(g.W()-200,146);check(profiles.layers==30,"disable road layer");
++        tap(g.W()-200,146);check(profiles.layers==31,"enable road layer");
++        tap(g.W()-200,376);check(profiles.mini==2,"rotating minimap");
++        shot("layers.ppm");tap(g.W()-200,422);
++        check(!profiles.layerMenu,"dismiss layers");
++        tap(g.W()-44,314);tap(g.W()-220,178);check(profiles.pinned[0],"pin location");
++        tap(g.W()-220,178);check(g.map.has && !profiles.pinsOpen,"open pinned destination");
++        g.open(TitlePage);
+         tap(x,g.H()-30);check(profiles.panel==S::Slots,"open slots");
+         shot("slots.ppm");
+         tap(x+160,y+125);check(profiles.panel==S::Controls,"open controls");
+@@ -67,6 +80,7 @@
+         switchTo(3);check(profiles.active==3&&profiles.panel==S::Intro,"empty third slot");
+         tap(x-160,y+187);check(session->storage!=path&&session->saveState(),"save third");
+         switchTo(1);check(session->life.pocket==123456&&profiles.speed==3&&profiles.invert,"first slot restored");
++        check(profiles.pinned[0]&&profiles.mini==2,"pin and rotation saved per slot");
+         switchTo(2);check(session->life.pocket==765432,"second slot restored");
+         ofstream(path)<<"DV4 broken";
+         switchTo(1);check(session->hasSave&&!profiles.damaged&&session->journal.recovered,"backup after bad primary");
+@@ -81,6 +95,57 @@
+         session->open(TitlePage);e.type=SDL_KEYDOWN;e.key.keysym.scancode=SDL_SCANCODE_AC_BACK;e.key.repeat=0;
+         session->event(e);check(profiles.panel==S::Exit&&session->running,"confirm exit");
+         tap(x-160,y+125);check(!profiles.panel&&session->running,"cancel exit");
++        auto& run=*session;
++        int before=run.life.pocket;run.startRide(-1,0,1);run.startRide(0,-1,2);run.startRide(0,0,999999);
++        check(run.life.pocket==before&&!run.ride.active(),"reject invalid stops before charging");
++        run.open(PlayPage);run.life.active=false;
++        for(int kind=1;kind<=2;kind++){
++            run.sail(kind);double prior=run.rideMeters;
++            for(int n=0;n<12000&&run.life.boat;n++)run.sailTick(1.);
++            check(!run.life.boat&&run.rideMeters>prior+500&&run.guide.contains(run.pos),kind==1?"river tram arrival":"speedboat arrival");
++        }
++        for(int kind=3;kind<=5;kind++){
++            run.visit(0);run.scene.stream(run.pos,-1,true);
++            run.sail(kind);run.joyInput={0.,-1.};P begin=run.pos;
++            for(int i=0;i<60;i++)run.sailTick(.05);
++            run.joyInput={};
++            printf("vehicle %d distance %.2f m\n",kind,(run.pos-begin).len());
++            check(run.life.boat==kind&&(run.pos-begin).len()>.3&&run.guide.contains(run.pos),kind==3?"bicycle":kind==4?"motorcycle":"manual car");
++        }
++        run.visit(0);run.carRide();run.opt.rate=3;
++        for(int i=0;i<90000&&run.inCar();i++)run.driveCar(1.);
++        printf("M10 distance %.2f m\n",run.garage.odometer);
++        check(!run.road.active&&run.garage.odometer>600000,"M10 car arrival");
++        run.opt.rate=0;
++        for(int dir=0;dir<2;dir++){
++            run.openAir();auto& t=run.air.trip;t.fromLED=dir;t.luggage=dir;t.airline=dir;
++            run.airBoard();check(t.stage==Departures,"airport start");
++            bool airborne=false,landed=false;int actions=0;
++            while(t.active()&&actions++<100){
++                if(t.stage==Airborne)airborne=true;
++                if(t.stage==LeaveJet)landed=true;
++                run.airAction();
++                for(int k=0;run.air.driven&&k<2000;k++)run.airTick(.1);
++            }
++            printf("flight %d actions %d last stage %d\n",dir,actions,int(t.stage));
++            check(airborne&&landed&&!t.active(),dir?"LED to Moscow, baggage":"Moscow to LED, no baggage");
++            if(t.active())break;
++        }
++        if(!run.air.trip.active()){
++            run.life.active=true;run.life.pocket=500000;run.arriveWorld(run.planet.earth.find("FR"));
++            for(int i=1;i<=4;i++){
++                run.openWorld(StreetMap);auto& w=run.planet;
++                if(w.spots.size()<=size_t(i)){check(false,"missing taxi destination");break;}
++                w.focusPoint=i;P dest=w.spots.at(i).p;int cash=run.life.pocket;
++                run.draw();if(i==1)shot("taxi.ppm");
++                if(i>1){auto tier=run.buttons.at(run.buttons.size()-3).action;tier();run.draw();}
++                if(i==1){auto stale=run.buttons.back().action;w.focusPoint=2;stale();check(cash==run.life.pocket,"stale taxi price rejected");w.focusPoint=i;}
++                auto button=run.buttons.back().action;button();
++                printf("taxi %d fare %d arrival gap %.1f m\n",i,cash-run.life.pocket,(dest-run.pos).len());
++                check(run.life.pocket<cash&&(dest-run.pos).len()<125,"taxi paid arrival");
++            }
++            run.homeWorld();
++        }
+         printf("RESULT %d/%d, FAIL %d\n",total-failed,total,failed);
+         return failed?1:0;
+     }

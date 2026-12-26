@@ -1,4 +1,4 @@
-name: Мировая игра с мега • Сохранения и управление
+name: Мировая игра с мега • Карта и обновлённый интерфейс
 on:
   push:
     paths:
@@ -235,6 +235,7 @@ jobs:
           sed -i '/double titleH=c.measure/i\    titleSize*=min(1.,max(1.,w-420.)/max(1.,c.measure("МИРОВАЯ ИГРА С МЕГА",titleSize,true)));' src/menus.cpp
           grep -F 'c.label("МИРОВАЯ ИГРА С МЕГА"' src/menus.cpp
           patch --batch -p1 < patches/preview32.diff
+          patch --batch -p1 < patches/preview33.diff
           echo "APK_SIGNING_MODE=temporary" >> "$GITHUB_ENV"
           python3 - <<'PY'
           import os
@@ -242,9 +243,9 @@ jobs:
           from pathlib import Path
           manifest=Path('android/AndroidManifest.xml')
           text=manifest.read_text()
-          code=17000032
+          code=17000033
           text,n1=re.subn(r'android:versionCode="\d+"',f'android:versionCode="{code}"',text,count=1)
-          text,n2=re.subn(r'android:versionName="[^"]+"','android:versionName="1.7.0-preview.32"',text,count=1)
+          text,n2=re.subn(r'android:versionName="[^"]+"','android:versionName="1.7.0-preview.33"',text,count=1)
           assert n1==1 and n2==1
           manifest.write_text(text)
           print('APK_VERSION_CODE',code)
@@ -323,14 +324,14 @@ jobs:
       - name: Name and checksum village demo APK
         run: |
           set -euo pipefail
-          cp release/TwoCapitals-Android-arm64.apk release/Mirovaya-igra-s-mega-1.7.0-preview.32.apk
-          sha256sum release/Mirovaya-igra-s-mega-1.7.0-preview.32.apk
-          stat -c 'CITY_TRAVEL_APK_BYTES=%s' release/Mirovaya-igra-s-mega-1.7.0-preview.32.apk
+          cp release/TwoCapitals-Android-arm64.apk release/Mirovaya-igra-s-mega-1.7.0-preview.33.apk
+          sha256sum release/Mirovaya-igra-s-mega-1.7.0-preview.33.apk
+          stat -c 'CITY_TRAVEL_APK_BYTES=%s' release/Mirovaya-igra-s-mega-1.7.0-preview.33.apk
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Mirovaya-igra-s-mega-1.7.0-preview.32
+          name: Mirovaya-igra-s-mega-1.7.0-preview.33
           path: |
-            release/Mirovaya-igra-s-mega-1.7.0-preview.32.apk
+            release/Mirovaya-igra-s-mega-1.7.0-preview.33.apk
             build-baseline.log
           if-no-files-found: warn
